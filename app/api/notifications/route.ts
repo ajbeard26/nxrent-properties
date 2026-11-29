@@ -4,7 +4,8 @@ import { NextResponse } from "next/server";
 import { InputValidationError, readJsonObject } from "@/lib/api-input";
 import { gateOwnerOrTeamWorkspace } from "@/lib/owner-workspace-gate";
 import { getOwnerAccessContext } from "@/lib/owner-permissions";
-import { buildOwnerDigest, type OwnerDigestRow } from "@/lib/notifications-owner-digest";
+import type { OwnerDigestRow } from "@/lib/notifications-owner-digest";
+import { buildPropertiesOwnerDigest } from "@/lib/notifications-properties-digest";
 import { isDigestNotificationId } from "@/lib/notifications-digest-id";
 
 export async function GET(req: Request) {
@@ -14,11 +15,12 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const limit = Math.min(Math.max(Number(searchParams.get("limit") || "12"), 1), 50);
 
+  // Properties product: open property tickets, not salon booth-rent digests.
   let digest: OwnerDigestRow[] = [];
   if (user.role === "OWNER" || user.role === "TENANT") {
     const ctx = await getOwnerAccessContext(user);
     if (ctx) {
-      digest = await buildOwnerDigest(ctx.ownerId);
+      digest = await buildPropertiesOwnerDigest(ctx.ownerId);
     }
   }
 

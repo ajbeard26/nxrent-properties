@@ -44,17 +44,23 @@ function BellIcon() {
 export function NotificationBell({
   className = "",
   inboxHref,
+  inboxLabel = "Open inbox",
   allNotificationsHref,
   bellHref,
+  product = "salon",
 }: {
   className?: string;
-  /** When set, shows an “Open inbox” shortcut next to mark-all-read (portal messaging). */
+  /** When set, shows an inbox shortcut next to mark-all-read. */
   inboxHref?: string;
-  /** Owner workspace: link to full notification center (paginated list). */
+  inboxLabel?: string;
+  /** Link to full notification center (paginated list). */
   allNotificationsHref?: string;
   /** When set, clicking the bell navigates instead of opening the dropdown. */
   bellHref?: string;
+  /** Properties product uses ticket digest copy instead of salon workspace digests. */
+  product?: "salon" | "properties";
 }) {
+  const isProperties = product === "properties";
   const [open, setOpen] = useState(false);
   const [useMobileSheet, setUseMobileSheet] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth <= 900 : false,
@@ -155,7 +161,11 @@ export function NotificationBell({
           <div className="notif-item-title">{n.title}</div>
           {n.body ? <div className="notif-item-body">{n.body}</div> : null}
           <div className="notif-item-meta">
-            {digest ? "Live workspace list" : new Date(n.createdAt).toLocaleString()}
+            {digest
+              ? isProperties
+                ? "Open ticket"
+                : "Live workspace list"
+              : new Date(n.createdAt).toLocaleString()}
           </div>
         </div>
         {isUnread ? <span className="notif-dot" aria-hidden /> : null}
@@ -246,7 +256,7 @@ export function NotificationBell({
                   className="notif-link notif-link--anchor"
                   onClick={() => setOpen(false)}
                 >
-                  Open inbox
+                  {inboxLabel}
                 </Link>
               ) : null}
               {allNotificationsHref ? (
@@ -303,7 +313,9 @@ export function NotificationBell({
                 ) : null}
                 {hasDigest ? (
                   <p className="notif-foot">
-                    Open invoices and open maintenance or support items stay here until they’re paid or closed.
+                    {isProperties
+                      ? "Open property tickets stay here until they’re resolved or closed."
+                      : "Open invoices and open maintenance or support items stay here until they’re paid or closed."}
                   </p>
                 ) : null}
               </>

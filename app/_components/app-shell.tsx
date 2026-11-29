@@ -1362,12 +1362,17 @@ export function AppShell({
                       className="admin-utility-search"
                       placeholder={
                         role === "owner"
-                          ? (ownerSearchPlaceholder?.trim() || "Search renters, invoices…")
+                          ? ownerSearchPlaceholder?.trim() ||
+                            (isPropertiesShell
+                              ? "Search buildings, tickets…"
+                              : "Search renters, invoices…")
                           : "Search"
                       }
                       aria-label={
                         role === "owner"
-                          ? "Search renters, messages, invoices, and workspace"
+                          ? isPropertiesShell
+                            ? "Search buildings, units, and tickets"
+                            : "Search renters, messages, invoices, and workspace"
                           : "Search portal"
                       }
                     />
@@ -1464,6 +1469,7 @@ export function AppShell({
                   )}
                   <NotificationBell
                     className="admin-notif-bell"
+                    product={isPropertiesShell ? "properties" : "salon"}
                     inboxHref={
                       isPropertiesShell
                         ? "/properties/tickets"
@@ -1471,6 +1477,7 @@ export function AppShell({
                           ? "/messages"
                           : "/portal/messages"
                     }
+                    inboxLabel={isPropertiesShell ? "Tickets" : "Open inbox"}
                     allNotificationsHref={
                       role === "owner" ? "/notifications" : "/portal/notifications"
                     }
@@ -1660,7 +1667,10 @@ export function AppShell({
             </div>
             {!isAdmin && !hasPortalUtilityBar ? (
               <div className="standalone-topbar-actions">
-                <NotificationBell allNotificationsHref={role === "owner" ? "/notifications" : "/portal/notifications"} />
+                <NotificationBell
+                  product={isPropertiesShell ? "properties" : "salon"}
+                  allNotificationsHref={role === "owner" ? "/notifications" : "/portal/notifications"}
+                />
                 {actions}
               </div>
             ) : null}

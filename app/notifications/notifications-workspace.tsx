@@ -10,9 +10,7 @@ import {
   WorkspaceHubKpiBand,
   WorkspaceHubSecondaryLink,
 } from "@/app/_components/workspace-hub-primitives";
-import { OWNER_WORKSPACE_NAV } from "@/lib/owner-nav";
 import { PROPERTIES_PORTAL_OWNER_NAV } from "@/lib/properties-owner-nav";
-import { getPropertiesPortalHost } from "@/lib/site-urls";
 import { isDigestNotificationId } from "@/lib/notifications-digest-id";
 import { canUseOwnerWeeklyDigest } from "@/lib/plans";
 import { safeInternalNextPath } from "@/lib/safe-internal-path";
@@ -115,26 +113,19 @@ type SelectedNotification = { row: Row; variant: "attention" | "update" };
 function resolveOwnerNotificationHref(href: string | null): string | null {
   const value = safeInternalNextPath(href?.trim() || null);
   if (!value || value === "/notifications") return null;
-  if (value.startsWith("/settings")) {
-    if (typeof window !== "undefined") {
-      const h = window.location.hostname.toLowerCase();
-      if (h === getPropertiesPortalHost() || h === "p.localhost" || h.startsWith("p.")) {
-        return "/properties/settings";
-      }
-    }
-    if (value === "/settings?tab=account") return "/settings?tab=account&section=security";
-  }
+  if (value.startsWith("/settings")) return "/properties/settings";
   return value;
 }
 
 function notificationActionLabel(href: string | null): string {
   const resolved = resolveOwnerNotificationHref(href);
   if (!resolved) return "Open";
-  if (resolved.includes("/settings")) return "Account settings";
-  if (resolved.includes("/invoices")) return "View invoice";
-  if (resolved.includes("/support")) return "Open ticket";
-  if (resolved.includes("/maintenance")) return "View maintenance";
-  if (resolved.includes("/tenants")) return "View renters";
+  if (resolved.includes("/properties/settings")) return "Properties settings";
+  if (resolved.includes("/properties/tickets") || resolved.includes("tab=tickets")) {
+    return "Open ticket";
+  }
+  if (resolved.includes("/properties/")) return "View property";
+  if (resolved.includes("/agreements")) return "View agreement";
   return "Open linked page";
 }
 
@@ -368,12 +359,8 @@ function LoadingPanel() {
 }
 
 export default function NotificationsWorkspace() {
-  const [propertiesShell, setPropertiesShell] = useState(false);
-  useEffect(() => {
-    const h = window.location.hostname.toLowerCase();
-    const portal = getPropertiesPortalHost();
-    setPropertiesShell(h === portal || h === "p.localhost" || h.startsWith("p."));
-  }, []);
+  // This app is NXRENT Properties — always use the Properties shell/copy.
+  const propertiesShell = true;
 
   const [digest, setDigest] = useState<Row[]>([]);
   const [notifications, setNotifications] = useState<Row[]>([]);
@@ -585,11 +572,11 @@ export default function NotificationsWorkspace() {
   const headerSubtitle = useMemo(() => {
     if (persistedUnread > 0 || digest.length > 0) {
       const parts: string[] = [];
-      if (digest.length > 0) parts.push(`${digest.length} need attention`);
+      if (digest.length > 0) parts.push(`${digest.length} open ticket${digest.length === 1 ? "" : "s"}`);
       if (persistedUnread > 0) parts.push(`${persistedUnread} unread`);
       return parts.join(" · ");
     }
-    return "Open items, saved alerts, digests, and channel preferences.";
+    return "Property tickets, security alerts, digests, and delivery preferences.";
   }, [digest.length, persistedUnread]);
 
   type TabDef = { id: ActiveTab; label: string; icon: LucideIcon; badge?: number };
@@ -617,9 +604,9 @@ export default function NotificationsWorkspace() {
       role="owner"
       title={undefined}
       subtitle={undefined}
-      navItems={propertiesShell ? PROPERTIES_PORTAL_OWNER_NAV : OWNER_WORKSPACE_NAV}
+      navItems={PROPERTIES_PORTAL_OWNER_NAV}
       activeHref="/notifications"
-      shellVariant={propertiesShell ? "properties" : "default"}
+      shellVariant="properties"
     >
       <div className="ambient-stage owner-tenant-workspace owner-tenants-stage owner-tenant-workspace--directory-bleed owner-tenant-workspace--notifications-page nx-notifications-page">
         <div className={`${WORKSPACE_HUB_PAGE_CLASS} notifications-page-root !max-w-[94rem]`}>
@@ -699,7 +686,7 @@ export default function NotificationsWorkspace() {
                   icon: AlertCircle,
                   label: "Needs attention",
                   value: String(digest.length),
-                  sub: "Live workspace items",
+                  sub: propertiesShell ? "Open property tickets" : "Live workspace items",
                   accent: digest.length > 0 ? "sky" : "slate",
                 },
                 {
@@ -780,7 +767,11 @@ export default function NotificationsWorkspace() {
               ) : digest.length === 0 ? (
                 <EmptyPanel
                   title="You're all caught up"
-                  copy="Open invoices, maintenance, and support tickets appear here until paid or closed."
+                  copy={
+                    propertiesShell
+                      ? "Open property tickets stay here until they’re resolved or closed."
+                      : "Open invoices, maintenance, and support tickets appear here until paid or closed."
+                  }
                 />
               ) : (
                 <>
@@ -837,7 +828,11 @@ export default function NotificationsWorkspace() {
               ) : notifications.length === 0 && persistedTotal === 0 ? (
                 <EmptyPanel
                   title="No saved alerts yet"
-                  copy="Payment confirmations, lease events, and other workspace activity show up here."
+                  copy={
+                    propertiesShell
+                      ? "Security alerts, ticket updates, and other Properties activity show up here."
+                      : "Payment confirmations, lease events, and other workspace activity show up here."
+                  }
                 />
               ) : (
                 <>
@@ -963,7 +958,9 @@ export default function NotificationsWorkspace() {
                         copy={
                           digestSettings.smsReady
                             ? `A short weekly text to ${digestSettings.smsPhone ?? "your mobile"}. Overnight sends wait until morning.`
-                            : "Turn on owner text alerts under Settings → Workspace, then save. This switch stays off until that number is opted in."
+                            : propertiesShell
+                              ? "Turn on owner text alerts under Settings, then save. This switch stays off until that number is opted in."
+                              : "Turn on owner text alerts under Settings → Workspace, then save. This switch stays off until that number is opted in."
                         }
                         checked={digestSettings.smsReady && digestSettings.smsEnabled}
                         onChange={(v) => setDigestSettings((s) => ({ ...s, smsEnabled: v }))}
@@ -972,34 +969,59 @@ export default function NotificationsWorkspace() {
                   </div>
                   {digestSettings.enabled || digestSettings.smsEnabled ? (
                     <div className="mb-2 rounded-[var(--nx-radius-card,12px)] border border-slate-200/90 bg-white px-4">
-                      <DigestToggleRow
-                        indent
-                        label="Collections"
-                        copy="Open and overdue invoice counts."
-                        checked={digestSettings.includeInvoices}
-                        onChange={(v) => setDigestSettings((s) => ({ ...s, includeInvoices: v }))}
-                      />
-                      <DigestToggleRow
-                        indent
-                        label="Lease renewals"
-                        copy="Leases ending in the next 7 days."
-                        checked={digestSettings.includeRenewals}
-                        onChange={(v) => setDigestSettings((s) => ({ ...s, includeRenewals: v }))}
-                      />
-                      <DigestToggleRow
-                        indent
-                        label="Maintenance"
-                        copy="Open work order counts."
-                        checked={digestSettings.includeWorkOrders}
-                        onChange={(v) => setDigestSettings((s) => ({ ...s, includeWorkOrders: v }))}
-                      />
-                      <DigestToggleRow
-                        indent
-                        label="Support tickets"
-                        copy="Owner tickets that are open or in progress."
-                        checked={digestSettings.includeSupportTickets}
-                        onChange={(v) => setDigestSettings((s) => ({ ...s, includeSupportTickets: v }))}
-                      />
+                      {propertiesShell ? (
+                        <>
+                          <DigestToggleRow
+                            indent
+                            label="Lease renewals"
+                            copy="Residential leases ending in the next 7 days."
+                            checked={digestSettings.includeRenewals}
+                            onChange={(v) => setDigestSettings((s) => ({ ...s, includeRenewals: v }))}
+                          />
+                          <DigestToggleRow
+                            indent
+                            label="Property tickets"
+                            copy="Open and in-progress resident tickets."
+                            checked={digestSettings.includeSupportTickets}
+                            onChange={(v) =>
+                              setDigestSettings((s) => ({ ...s, includeSupportTickets: v }))
+                            }
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <DigestToggleRow
+                            indent
+                            label="Collections"
+                            copy="Open and overdue invoice counts."
+                            checked={digestSettings.includeInvoices}
+                            onChange={(v) => setDigestSettings((s) => ({ ...s, includeInvoices: v }))}
+                          />
+                          <DigestToggleRow
+                            indent
+                            label="Lease renewals"
+                            copy="Leases ending in the next 7 days."
+                            checked={digestSettings.includeRenewals}
+                            onChange={(v) => setDigestSettings((s) => ({ ...s, includeRenewals: v }))}
+                          />
+                          <DigestToggleRow
+                            indent
+                            label="Maintenance"
+                            copy="Open work order counts."
+                            checked={digestSettings.includeWorkOrders}
+                            onChange={(v) => setDigestSettings((s) => ({ ...s, includeWorkOrders: v }))}
+                          />
+                          <DigestToggleRow
+                            indent
+                            label="Support tickets"
+                            copy="Owner tickets that are open or in progress."
+                            checked={digestSettings.includeSupportTickets}
+                            onChange={(v) =>
+                              setDigestSettings((s) => ({ ...s, includeSupportTickets: v }))
+                            }
+                          />
+                        </>
+                      )}
                     </div>
                   ) : null}
                   <div className="mt-4 flex items-center gap-3">

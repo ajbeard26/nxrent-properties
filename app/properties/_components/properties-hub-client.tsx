@@ -432,7 +432,7 @@ export function PropertiesHubClient() {
             <WorkspaceHubHeader
               kicker="Portfolio"
               title="Properties"
-              subtitle="Buildings, units, and leases — residents stay on your tenant site."
+              subtitle="Buildings, units, and leases for your portfolio."
               actions={
                 !disabled && !forbidden ? (
                   <WorkspaceHubPrimaryButton
@@ -496,7 +496,7 @@ export function PropertiesHubClient() {
               <WorkspaceEmptyState
                 icon={Building2}
                 title="Properties is not enabled"
-                description="An NXRENT platform admin must enable Properties for this workspace. Workspace owners cannot activate it themselves."
+                description="An NXRENT platform admin must enable Properties for this account before you can manage buildings here."
               />
             </div>
           ) : forbidden ? (
@@ -504,7 +504,7 @@ export function PropertiesHubClient() {
               <WorkspaceEmptyState
                 icon={Building2}
                 title="No Properties access"
-                description="Ask your workspace owner to grant Properties permissions on your team role."
+                description="Ask the account owner to grant Properties permissions on your team role."
               />
             </div>
           ) : (
@@ -784,11 +784,9 @@ export function PropertiesHubClient() {
                   </button>
                 </div>
                 {fees.length === 0 ? (
-                  <WorkspaceEmptyState
-                    icon={Receipt}
-                    title="No fees yet"
-                    description="Track application fees here. Collect payment outside NXRENT, then mark paid."
-                  />
+                  <p className="rounded-[10px] border border-dashed border-slate-200 bg-slate-50/60 px-3 py-3 text-sm text-slate-500">
+                    No application fees yet. Track requests here, collect payment outside NXRENT, then mark paid.
+                  </p>
                 ) : (
                   <ul className="space-y-2">
                     {fees.map((f) => (

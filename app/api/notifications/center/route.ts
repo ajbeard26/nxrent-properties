@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { getSessionUserLite } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getOwnerAccessContext } from "@/lib/owner-permissions";
-import { buildOwnerDigest } from "@/lib/notifications-owner-digest";
+import { buildPropertiesOwnerDigest } from "@/lib/notifications-properties-digest";
 
-/** Paginated persisted notifications + owner digest (when workspace access exists). */
+/** Paginated persisted notifications + open property-ticket digest. */
 export async function GET(req: Request) {
   const user = await getSessionUserLite();
   if (!user) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
@@ -53,11 +53,10 @@ export async function GET(req: Request) {
   }
 
   const ctx = await getOwnerAccessContext(user);
-  const digest = ctx ? await buildOwnerDigest(ctx.ownerId) : [];
+  const digest = ctx ? await buildPropertiesOwnerDigest(ctx.ownerId) : [];
 
-  // Staff TENANT / OWNER with workspace: include digest. Pure renters: persisted only.
   if (!ctx && user.role === "OWNER") {
-    return NextResponse.json({ error: "No workspace access" }, { status: 403 });
+    return NextResponse.json({ error: "No Properties access" }, { status: 403 });
   }
 
   const [persistedTotal, persistedUnread, notifications] = await Promise.all([
