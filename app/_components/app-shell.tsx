@@ -6,7 +6,6 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { OwnerInboxToolbarLink } from "@/app/_components/owner-inbox-toolbar-link";
 import { OwnerLocationSwitcher } from "@/app/_components/owner-location-switcher";
-import { AiSupportWidget } from "@/app/_components/ai-support-widget";
 import {
   OwnerLeaseRenewalDecisionsBanner,
   OwnerPaymentHoldBanner,
@@ -22,8 +21,11 @@ import {
   filterOwnerNavForPlan,
 } from "@/lib/owner-nav";
 import { canUseMessaging } from "@/lib/plans";
-import { adminBreadcrumbCurrentPage } from "@/lib/admin-header";
 import { redirectOnUnauthorizedSession, signOutClient } from "@/lib/client-sign-out";
+
+function adminBreadcrumbCurrentPage(_pathname: string) {
+  return "Dashboard";
+}
 import { isLegacyNativeWebShellHint } from "@/lib/capacitor-native";
 import { NXRENT_BRAND_NAME, NXRENT_PRODUCT_LINE } from "@/lib/brand";
 
@@ -1749,7 +1751,6 @@ export function AppShell({
           </button>
         </nav>
       ) : null}
-      {role === "owner" ? <AiSupportWidget surface="owner" /> : null}
     </main>
   );
 }
