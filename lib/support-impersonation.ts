@@ -21,13 +21,17 @@ export type SupportImpersonationClaims = {
   expiresAt: string;
 };
 
-const SECRET = process.env.AUTH_SECRET;
-
-if (!SECRET) {
+function resolveAuthSecret(): string {
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (secret) return secret;
+  if (
+    process.env.NEXT_PHASE === "phase-production-build" ||
+    process.env.NEXT_PHASE === "phase-export"
+  ) {
+    return "build-time-placeholder-not-for-runtime-use";
+  }
   throw new Error("AUTH_SECRET environment variable is required for support audit mode.");
 }
-
-const VERIFIED_SECRET: string = SECRET;
 
 export function createSupportImpersonationToken(
   claims: SupportImpersonationClaims,
@@ -44,7 +48,7 @@ export function createSupportImpersonationToken(
       aud: "nxrent-support-audit",
       jti: claims.sessionId,
     },
-    VERIFIED_SECRET,
+    resolveAuthSecret(),
     { expiresIn: `${minutes}m` },
   );
 }
@@ -54,7 +58,7 @@ export function verifySupportImpersonationToken(
 ): SupportImpersonationClaims | null {
   if (!token) return null;
   try {
-    const decoded = jwt.verify(token, VERIFIED_SECRET) as Partial<SupportImpersonationClaims> & {
+    const decoded = jwt.verify(token, resolveAuthSecret()) as Partial<SupportImpersonationClaims> & {
       alg?: unknown;
       aud?: unknown;
       iss?: unknown;
