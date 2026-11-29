@@ -54,7 +54,7 @@ npx tsx scripts/migrate-encrypt-platform-payment-secrets.ts --apply
 
 Confirm **`NEXT_PUBLIC_APP_URL`** (and other env) matches each site — needed for custom-domain vs canonical host detection, trusted payment/demo origins, and demo bootstrap (demo VPS must use `https://demo.nxrent.com`). Owner Square API calls use **production vs sandbox Connect** from each salon’s **Square Application ID** (`sq0idp-` vs `sq0idb-` / `sandbox-`); **`SQUARE_ENV` is only a fallback** if that field is empty.
 
-**Properties product host (demo-style second install):** subdomain **`p`** → `https://p.nxrent.com`. Same git repo + same Postgres as production; separate folder/PM2 like demo. Local: `C:\websites\p.nxrent`. VPS: `/var/www/p-nxrent-com`. That deploy sets `NEXT_PUBLIC_APP_URL=https://p.nxrent.com` and `NEXT_PUBLIC_PROPERTIES_PORTAL_URL=https://p.nxrent.com`. Host routing locks the site to Properties (owner `/properties`, tickets, agreements). Owners/staff sign in only when platform admin enabled **Properties** (`propertiesModuleEnabled`). Main salon app keeps booth-rent; `/properties` redirects to the portal.
+**Properties product host:** subdomain **`p`** → `https://p.nxrent.com`. Separate app (`nxrent-properties`) + **own Postgres** (`p_nxrent_com_next_db`). Local: `C:\websites\p.nxrent`. VPS: `/var/www/p-nxrent-com` / PM2 `nxrent-p`. Set `NEXT_PUBLIC_APP_URL=https://p.nxrent.com` and `NEXT_PUBLIC_PROPERTIES_PORTAL_URL=https://p.nxrent.com`. Host routing locks the site to Properties. Seed with `npx prisma db seed` (OWNER + `propertiesModuleEnabled`). Main salon app keeps booth-rent on `nxrent_next_db`; purge leftover Properties rows with `scripts/purge-properties-from-main-db.ts`.
 
 **SMS (Telnyx):** product send path is live (reminders, dunning, payment confirmation, two-way). Toll-free `+18337512362` is verified. Keep **From number** in Admin → Email → SMS set to that E.164 sender; production should not use the old unregistered 10DLC DID.
 
@@ -105,7 +105,7 @@ pm2 restart nxrent-app
 
 ### Properties (`p.nxrent.com`)
 
-Same codebase + **same `DATABASE_URL`** as production. Separate install (like demo).
+Separate install + **own** Postgres (`p_nxrent_com_next_db`).
 
 Local app root: **`C:\websites\p.nxrent`**  
 VPS app root: **`/var/www/p-nxrent-com`**  
@@ -117,16 +117,17 @@ git fetch origin
 git reset --hard origin/main
 npm ci
 npx prisma db push
+npx prisma db seed   # Properties owner (ADMIN_EMAIL / ADMIN_BOOTSTRAP_PASSWORD)
 # .env on this host only:
 #   NEXT_PUBLIC_APP_URL=https://p.nxrent.com
 #   NEXT_PUBLIC_PROPERTIES_PORTAL_URL=https://p.nxrent.com
-#   DATABASE_URL=…   # same as production
+#   DATABASE_URL=postgresql://p_nxrent_com_next_user:…@localhost:5432/p_nxrent_com_next_db?schema=public
 pm2 stop nxrent-p
 bash scripts/vps-build.sh
 pm2 restart nxrent-p
 ```
 
-Nginx for `p.nxrent.com` should proxy to this PM2 process (not a static folder). Do **not** create a second database.
+Nginx for `p.nxrent.com` should proxy to this PM2 process (not a static folder).
 
 `git reset --hard origin/main` makes the server tree match the remote branch (local changes on the VPS are discarded). If you standardize on committed migrations instead of `db push`, use `npx prisma migrate deploy` in place of `db push`.
 

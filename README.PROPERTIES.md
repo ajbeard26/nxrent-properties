@@ -1,6 +1,6 @@
 # NXRENT Properties (`p.nxrent.com`)
 
-Same **nxrent** git repo and **same Postgres** as production — second install, like `demo.nxrent.com`.
+Dedicated **nxrent-properties** app with its **own Postgres** (`p_nxrent_com_next_db`). Not shared with salon NXRENT.
 
 | | |
 |---|---|
@@ -8,6 +8,7 @@ Same **nxrent** git repo and **same Postgres** as production — second install,
 | VPS folder | `/var/www/p-nxrent-com` |
 | Host | `https://p.nxrent.com` |
 | PM2 | `nxrent-p` |
+| Database | `p_nxrent_com_next_db` |
 
 ## `.env` on this deploy only
 
@@ -15,11 +16,13 @@ Same **nxrent** git repo and **same Postgres** as production — second install,
 NEXT_PUBLIC_APP_URL=https://p.nxrent.com
 NEXT_PUBLIC_PROPERTIES_PORTAL_URL=https://p.nxrent.com
 NEXT_PUBLIC_PROPERTIES_PORTAL_HOST=p.nxrent.com
-DATABASE_URL=…   # identical to production nxrent
-AUTH_SECRET=…    # same as production so sessions/tokens align if needed
+DATABASE_URL=postgresql://p_nxrent_com_next_user:…@localhost:5432/p_nxrent_com_next_db?schema=public
+# URL-encode special chars in the password (e.g. ! → %21)
+ADMIN_EMAIL=admin@nxrent.com
+ADMIN_BOOTSTRAP_PASSWORD=…   # min 10 chars; seeds Properties owner (not platform ADMIN)
 ```
 
-Do **not** create a separate database.
+Bootstrap account: `npx prisma db seed` creates an **OWNER** with `propertiesModuleEnabled` (platform admins cannot sign in on p.nxrent.com).
 
 ## Sync / deploy
 

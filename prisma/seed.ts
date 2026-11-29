@@ -1,6 +1,6 @@
 /**
- * Bootstraps the first marketplace staff user (role ADMIN).
- * There is no UI to create the initial admin — only existing admins can invite staff.
+ * Bootstraps the first Properties owner (role OWNER + propertiesModuleEnabled).
+ * Platform ADMIN cannot sign in on p.nxrent.com — this creates a usable Properties account.
  *
  * Usage (PowerShell):
  *   $env:ADMIN_BOOTSTRAP_PASSWORD='YourPasswordAtLeast10Chars'; npx prisma db seed
@@ -26,36 +26,80 @@ async function main() {
   }
 
   const hashed = await bcrypt.hash(password, 10);
-
-  const existing = await prisma.user.findUnique({
-    where: { email },
-    include: { salonOwner: { select: { id: true } }, tenant: { select: { id: true } } },
-  });
-
-  if (existing && (existing.salonOwner || existing.tenant) && existing.role !== "ADMIN") {
-    console.error(
-      `${email} is already an owner or tenant account. Use a different ADMIN_EMAIL for marketplace staff.`,
-    );
-    process.exit(1);
-  }
+  const salonName = "NXRENT Properties";
 
   const user = await prisma.user.upsert({
     where: { email },
     create: {
       email,
       password: hashed,
-      name: "NXRENT Admin",
-      role: "ADMIN",
+      name: "Properties Admin",
+      role: "OWNER",
       isActive: true,
     },
     update: {
       password: hashed,
-      role: "ADMIN",
+      role: "OWNER",
       isActive: true,
+      name: "Properties Admin",
     },
   });
 
-  console.log(`OK — staff admin ready: ${user.email} (sign in at /login, then /admin)`);
+  const existingOwner = await prisma.salonOwner.findFirst({
+    where: { OR: [{ userId: user.id }, { email }] },
+    select: { id: true },
+  });
+
+  let ownerId: string;
+  if (existingOwner) {
+    const owner = await prisma.salonOwner.update({
+      where: { id: existingOwner.id },
+      data: {
+        userId: user.id,
+        email,
+        name: "Properties Admin",
+        salonName,
+        propertiesModuleEnabled: true,
+        propertiesModuleEnabledAt: new Date(),
+        propertiesModuleDisabledAt: null,
+        onboardingCompleted: true,
+        workspaceStanding: "ACTIVE",
+        selectedPlan: "GROWTH",
+      },
+      select: { id: true },
+    });
+    ownerId = owner.id;
+  } else {
+    const owner = await prisma.salonOwner.create({
+      data: {
+        userId: user.id,
+        email,
+        name: "Properties Admin",
+        salonName,
+        propertiesModuleEnabled: true,
+        propertiesModuleEnabledAt: new Date(),
+        onboardingCompleted: true,
+        workspaceStanding: "ACTIVE",
+        selectedPlan: "GROWTH",
+        inviteCode: `NX${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`,
+      },
+      select: { id: true },
+    });
+    ownerId = owner.id;
+  }
+
+  const locationCount = await prisma.location.count({ where: { ownerId } });
+  if (locationCount === 0) {
+    await prisma.location.create({
+      data: {
+        name: "Portfolio",
+        ownerId,
+      },
+    });
+  }
+
+  console.log(`OK — Properties owner ready: ${email}`);
+  console.log(`Sign in at /p/owner/login (Properties module enabled).`);
 }
 
 main()
