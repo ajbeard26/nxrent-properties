@@ -1,0 +1,2 @@
+ALTER TABLE "SalonOwner"
+ADD COLUMN "leaseExpiryAlertDays" INTEGER NOT NULL DEFAULT 7;

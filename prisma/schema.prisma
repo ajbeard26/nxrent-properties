@@ -1,0 +1,3765 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PlanTier {
+  SOLO
+  GROWTH
+  SCALE
+}
+
+/// Salon-wide wording for agreements (each owner / workspace picks one).
+enum AgreementTerminology {
+  LEASE
+  LICENSE
+}
+
+enum UserRole {
+  ADMIN
+  OWNER
+  TENANT
+}
+
+/// Marketplace staff least-privilege tier (only applies when role = ADMIN).
+enum AdminStaffTier {
+  SUPPORT
+  BILLING
+  SUPER_ADMIN
+}
+
+/// Renter response when prompted during lease expiry alert window (Growth+).
+enum LeaseRenewalIntent {
+  NONE
+  RENEW
+  DECLINE
+}
+
+/// Owner-side checklist for lease renewal follow-through (persists after renter decides).
+enum LeaseRenewalOwnerStage {
+  IDLE
+  NEEDS_FOLLOW_UP
+  IN_PROGRESS
+  COMPLETE
+}
+
+enum DocumentUploadRequestStatus {
+  OPEN
+  COMPLETED
+  CANCELED
+}
+
+/// Marketplace-controlled access to the owner workspace (separate from User.isActive).
+enum OwnerWorkspaceStanding {
+  ACTIVE
+  /// Subscription / platform payment must be resolved - operational writes blocked; renter portal paused.
+  PAYMENT_REQUIRED
+  /// Admin suspension - owner UI limited to support + status; renter portal paused.
+  SUSPENDED
+}
+
+enum OwnerTeamRoleType {
+  STANDARD
+  CUSTOM
+}
+
+enum OwnerStandardRole {
+  VIEWER
+  BILLING
+  OPS
+  ADMIN
+}
+
+enum TenantStatus {
+  ACTIVE
+  INACTIVE
+  PAST_DUE
+}
+
+enum InvoiceStatus {
+  PENDING
+  OVERDUE
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  CASH
+  CHECK
+  CARD
+  ACH
+  ZELLE
+  VENMO
+  CASH_APP
+  MANUAL
+}
+
+enum PaymentRecordStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+  /// Owner undid a mistaken offline recording (cash / Zelle / etc.).
+  CANCELED
+}
+
+enum PaymentProvider {
+  STRIPE
+  SQUARE
+}
+
+enum OwnerPaymentMode {
+  OWNER_DIRECT
+  PLATFORM_COLLECT
+}
+
+enum BillingCadence {
+  DAILY
+  WEEKLY
+  MONTHLY
+  CUSTOM
+  AUTO
+}
+
+enum WorkOrderStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_TENANT
+  COMPLETED
+}
+
+enum WorkOrderPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ReferralStatus {
+  PENDING
+  ACTIVATED
+}
+
+enum WaitlistStatus {
+  WAITING
+  CONTACTED
+  CONVERTED
+  REMOVED
+}
+
+enum RenterApplicationStage {
+  NEW
+  REVIEWING
+  TOUR
+  APPROVED
+  WAITLISTED
+  DECLINED
+  WITHDRAWN
+  CONVERTED
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum SupportTicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum SupportTicketCategory {
+  BILLING
+  LOGIN_ACCESS
+  TECHNICAL
+  MAINTENANCE
+  LEASE
+  OTHER
+}
+
+enum SalesMeetingBookingStatus {
+  BOOKED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum SalesMeetingBookingSource {
+  PUBLIC
+  ADMIN_SEND
+  ADMIN_INSTANT
+}
+
+/// Public contact / sales inquiry pipeline (null = not a sales lead).
+enum AiSupportConversationStatus {
+  AI_ACTIVE
+  HUMAN_ACTIVE
+  RESOLVED
+  ESCALATED
+}
+
+enum AiSupportMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+  AGENT
+  TOOL
+}
+
+enum AiKnowledgeCategory {
+  GETTING_STARTED
+  SALON_MANAGEMENT
+  RENTERS
+  PAYMENTS
+  PAYOUTS
+  STRIPE
+  SQUARE
+  BILLING
+  ACCOUNT_SETTINGS
+  TROUBLESHOOTING
+}
+
+enum SupportSalesLeadStage {
+  NEW
+  CONTACTED
+  TRIAL_INVITED
+  CALL_BOOKED
+  WON
+  LOST
+}
+
+enum AdminExpenseCategory {
+  HOSTING
+  DOMAIN
+  PROCESSING_FEES
+  ADS
+  CONTRACTORS
+  SOFTWARE
+  OTHER
+}
+
+enum OwnerGrowthStage {
+  NEW
+  QUALIFIED
+  CONTACTED
+  DEMO_SCHEDULED
+  FOLLOW_UP
+  SETUP
+  WON
+  LOST
+}
+
+enum OwnerGrowthActivityType {
+  NOTE
+  EMAIL_SENT
+  CALL
+  FOLLOW_UP
+  STAGE_CHANGE
+}
+
+model User {
+  id                String         @id @default(cuid())
+  email             String         @unique
+  /// Null when the account only signs in with Google (`googleSub` set).
+  password          String?
+  /// Google subject (`sub`) for OAuth sign-in / signup; mutually exclusive with password-based-only flows.
+  googleSub         String?        @unique @db.VarChar(128)
+  name              String?
+  role              UserRole       @default(OWNER)
+  /// Marketplace staff sub-role; ignored unless role = ADMIN. Defaults to full access.
+  adminStaffTier    AdminStaffTier @default(SUPER_ADMIN)
+  isActive          Boolean        @default(true)
+  /// Bumped on password change and "sign out everywhere"; must match JWT `sv` claim.
+  sessionVersion    Int            @default(0)
+  /// Owner workspace activity (throttled client heartbeat). Shown in admin Clients.
+  lastSeenAt        DateTime?
+  /// Last known client IP from sign-in / app heartbeat (owners + renters only).
+  lastSeenIp        String?        @db.VarChar(64)
+  /// Last known user-agent from sign-in / app heartbeat.
+  lastSeenUserAgent String?        @db.VarChar(512)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  /// Registration lifecycle. PENDING_EMAIL_VERIFICATION until the owner confirms email.
+  /// Not counted as a real salon/customer while pending.
+  signupStatus           String    @default("ACTIVE") @db.VarChar(48)
+  /// Primary salon owner account: set when email is confirmed (or verification feature off).
+  ownerEmailVerifiedAt   DateTime?
+  ownerVerifyCodeHash    String?   @db.VarChar(128)
+  ownerVerifyExpiresAt   DateTime?
+  ownerVerifySentAt      DateTime?
+  passwordResetTokenHash String?   @unique @db.VarChar(128)
+  passwordResetExpiresAt DateTime?
+  passwordResetSentAt    DateTime?
+
+  salonOwner           SalonOwner?
+  tenant               Tenant?
+  supportReplies       SupportTicketReply[]
+  workOrderMessages    WorkOrderMessage[]
+  workOrderAttachments WorkOrderAttachment[]
+  assignedWorkOrders   WorkOrder[]          @relation("WorkOrderAssignee")
+  assignedSupportTickets SupportTicket[]    @relation("SupportTicketAssignee")
+  aiSupportConversations AiSupportConversation[]
+
+  ownerTeamMemberships OwnerTeamMember[]
+
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+  adminExpensesCreated    AdminExpense[]
+  salesMeetingsCreated    SalesMeetingBooking[]
+
+  /// Latest Expo push token from NXRENT mobile app (one device; re-register on each login).
+  expoPushToken          String?   @db.VarChar(400)
+  expoPushTokenUpdatedAt DateTime?
+
+  /// Optional TOTP (authenticator app). Applies to email + password sign-in only.
+  twoStepEnabled       Boolean @default(false)
+  /// Base32 secret while enabled; cleared when user turns 2-step off.
+  twoStepTotpSecret    String? @db.VarChar(128)
+  /// Base32 secret during setup until the user confirms a code.
+  twoStepPendingSecret String? @db.VarChar(128)
+
+  trustedDevices UserTrustedDevice[]
+  securitySignInAlerts SecuritySignInAlert[]
+
+  /// Last successful password / 2-step session snapshot (for login fraud alerts).
+  lastSecurityLoginAt      DateTime?
+  lastSecurityLoginIp      String?   @db.VarChar(64)
+  lastSecurityLoginCountry String?   @db.VarChar(8)
+  lastSecurityLoginRegion  String?   @db.VarChar(64)
+  lastSecurityLoginUaHash  String?   @db.VarChar(64)
+
+  /// Marketplace staff marked this login as a fake / abusive account.
+  fraudMarkedAt        DateTime?
+  fraudMarkedReason    String?   @db.VarChar(500)
+  fraudMarkedByEmail   String?   @db.VarChar(320)
+
+  /// Marketplace staff actions recorded for compliance (actor may be null if user was removed).
+  adminAuditLogs AdminAuditLog[] @relation("AdminAuditActor")
+
+  /// Owner workspace audit rows (money moves, etc.); actor may be null if user was removed.
+  ownerWorkspaceAuditLogs OwnerWorkspaceAuditLog[] @relation("OwnerWorkspaceAuditActor")
+  adminOwnerDisputesCreated AdminOwnerDispute[] @relation("AdminOwnerDisputeAuthor")
+
+  ambassadorProfile AmbassadorProfile?
+}
+
+/// Remembered browser for optional 2-step verification (30-day cookie).
+model UserTrustedDevice {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// SHA-256 hex of the random portion stored in the cookie after the dot.
+  tokenHash  String    @db.VarChar(128)
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  userAgent  String?   @db.VarChar(512)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Auth / behavior telemetry for UBA & UEBA (no passwords, tokens, or raw secrets).
+model AuthSecurityEvent {
+  id               String   @id @default(cuid())
+  kind             String   @db.VarChar(64)
+  /// USER | DEVICE | OWNER_WORKSPACE | SESSION
+  entityType       String   @db.VarChar(40)
+  entityId         String?  @db.VarChar(80)
+  entityLabel      String?  @db.VarChar(200)
+  userId           String?
+  ownerId          String?
+  emailNormalized  String?  @db.VarChar(320)
+  ipMasked         String?  @db.VarChar(64)
+  uaHash           String?  @db.VarChar(64)
+  deviceLabel      String?  @db.VarChar(120)
+  summary          String   @db.VarChar(500)
+  /// Non-secret metadata only (counts, countries, rule hints).
+  meta             Json?
+  occurredAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  @@index([occurredAt])
+  @@index([userId, occurredAt])
+  @@index([ownerId, occurredAt])
+  @@index([kind, occurredAt])
+  @@index([uaHash, occurredAt])
+}
+
+/// Shared UBA/UEBA detection alerts (one model, scoped views). Review-only — never auto-locks.
+model BehaviorSecurityAlert {
+  id                   String    @id @default(cuid())
+  /// Stable dedupe key so retries do not create duplicates.
+  fingerprint          String    @unique @db.VarChar(190)
+  /// UBA | UEBA
+  scope                String    @db.VarChar(16)
+  /// LOW | MEDIUM | HIGH | CRITICAL
+  severity             String    @db.VarChar(16)
+  /// OPEN | ACKNOWLEDGED | RESOLVED
+  status               String    @default("OPEN") @db.VarChar(20)
+  ruleId               String    @db.VarChar(80)
+  ruleTitle            String    @db.VarChar(160)
+  ruleExplanation      String    @db.VarChar(500)
+  observedSummary      String    @db.VarChar(500)
+  expectedSummary      String?   @db.VarChar(500)
+  sparseData           Boolean   @default(false)
+  entityType           String    @db.VarChar(40)
+  entityId             String?   @db.VarChar(80)
+  entityLabel          String?   @db.VarChar(200)
+  userId               String?
+  ownerId              String?
+  triggeredAt          DateTime
+  lastSeenAt           DateTime
+  eventCount           Int       @default(1)
+  /// Ordered supporting events (summaries only).
+  supportingEvents     Json?
+  relatedEntityLabels  Json?
+  acknowledgedAt       DateTime?
+  acknowledgedByEmail  String?   @db.VarChar(320)
+  resolvedAt           DateTime?
+  resolvedByEmail      String?   @db.VarChar(320)
+  reviewNote           String?   @db.VarChar(500)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([status, severity, triggeredAt])
+  @@index([scope, status, triggeredAt])
+  @@index([userId, triggeredAt])
+  @@index([ownerId, triggeredAt])
+  @@index([entityType, triggeredAt])
+  @@index([ruleId, triggeredAt])
+}
+
+/// One-time “new sign-in” alert token for This wasn’t me review → recovery.
+/// Visiting the review link never mutates this row; consume only after successful recovery.
+model SecuritySignInAlert {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// SHA-256 of the opaque email token (never store plaintext).
+  tokenHash       String    @unique @db.VarChar(128)
+  purpose         String    @default("login_alert_recovery") @db.VarChar(40)
+  expiresAt       DateTime
+  /// Set when password/session recovery completes successfully.
+  consumedAt      DateTime?
+  /// Event snapshot shown on the review page (safe to display).
+  accountEmail    String    @db.VarChar(320)
+  signedInAt      DateTime
+  timeZone        String?   @db.VarChar(64)
+  deviceLabel     String?   @db.VarChar(80)
+  osLabel         String?   @db.VarChar(80)
+  locationLabel   String?   @db.VarChar(120)
+  ipMasked        String?   @db.VarChar(64)
+  uaHash          String?   @db.VarChar(64)
+  kind            String    @db.VarChar(40)
+  createdAt       DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, uaHash, createdAt])
+  @@index([expiresAt])
+}
+
+/// Immutable record of marketplace staff changes (admin console).
+model AdminAuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  actorEmail  String   @db.VarChar(320)
+  action      String   @db.VarChar(160)
+  targetType  String?  @db.VarChar(80)
+  targetId    String?  @db.VarChar(80)
+  meta        Json?
+  ip          String?  @db.VarChar(64)
+  userAgent   String?  @db.VarChar(512)
+  createdAt   DateTime @default(now())
+
+  actor User? @relation("AdminAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+}
+
+/// Owner-visible workspace audit trail (money-moving actions first; expandable later).
+model OwnerWorkspaceAuditLog {
+  id          String   @id @default(cuid())
+  ownerId     String
+  actorUserId String?
+  action      String   @db.VarChar(120)
+  targetType  String?  @db.VarChar(80)
+  targetId    String?  @db.VarChar(80)
+  meta        Json?
+  createdAt   DateTime @default(now())
+
+  owner SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  actor User?      @relation("OwnerWorkspaceAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, createdAt])
+  @@index([action, createdAt])
+}
+
+model SalonOwner {
+  workspaceNotifications Notification[]
+  returningCustomer Boolean @default(false)
+  billingSubscriptions OwnerBillingSubscription[]
+  id        String   @id @default(cuid())
+  name      String?
+  email     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String? @unique
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  salonName       String?
+  /// Workspace market country: US | CA (salon-owned; not browser geo).
+  country         String  @default("US") @db.VarChar(2)
+  /// Renter rent / invoice currency: USD | CAD (derived from country at signup; locked after financial activity).
+  currency        String  @default("USD") @db.VarChar(3)
+  /// IANA time zone for salon ops (reminders, calendars). Defaults America/New_York (US) or America/Toronto (CA).
+  timeZone        String  @default("America/New_York") @db.VarChar(64)
+  /// Owner-selected business category used as secondary workspace context in the product.
+  workspaceType   String  @default("SALON") @db.VarChar(40)
+  /// HTTPS URL to a PNG/JPEG/WebP logo for invoice PDF receipts (Growth+). Solo uses salon name only.
+  receiptLogoUrl  String? @db.VarChar(2000)
+  /// Uploaded logo bytes (PNG/JPEG/WebP, max ~400 KB). Takes precedence over receiptLogoUrl when set.
+  receiptLogoBlob Bytes?
+
+  /// Stripe Connect Express account (`acct_…`) for NXRENT-collects payouts; created at signup / when enabling platform collect.
+  paymentMode                    OwnerPaymentMode @default(OWNER_DIRECT)
+  /// When the owner agreed to NXRENT Payment Terms and activated NXRENT Payments.
+  nxrentPaymentsTermsAcceptedAt  DateTime?
+  /// When the owner click-to-agreed NXRENT SaaS cancel/refund + subscription terms (plan checkout / signup).
+  saasBillingTermsAcceptedAt     DateTime?
+  /// Version string from `SAAS_BILLING_TERMS_VERSION` at acceptance time (chargeback evidence).
+  saasBillingTermsVersion        String?          @db.VarChar(32)
+  /// Platform-scoped Connect account id; pairs with internal `SalonOwner.id`.
+  stripeConnectAccountId         String?          @db.VarChar(64)
+  stripeConnectChargesEnabled    Boolean          @default(false)
+  stripeConnectPayoutsEnabled    Boolean          @default(false)
+  onboardingCompleted            Boolean          @default(false)
+  /// Set when the owner row is created via Google OAuth (used for completion nudges and routing).
+  googleSignupStartedAt          DateTime?
+  /// Post–Google-signup profile (optional phone).
+  teamSize                       String?          @db.VarChar(64)
+  currentSoftware                String?          @db.VarChar(200)
+  signupPhone                    String?          @db.VarChar(40)
+  /// Optional transactional SMS alerts for the owner (explicit opt-in only).
+  ownerSmsPhone                  String?          @db.VarChar(40)
+  ownerSmsAlertsEnabled          Boolean          @default(false)
+  ownerSmsPaymentReceivedEnabled Boolean          @default(true)
+  ownerSmsBillingEnabled         Boolean          @default(true)
+  ownerSmsConsentAt              DateTime?
+  wantsGoogleBizImport           Boolean          @default(false)
+  onboardingNudgeEmailSentAt     DateTime?
+  /// Owner-defined onboarding playbook shown in the workspace onboarding tab.
+  ownerOnboardingFlow            Json             @default("[]")
+  foundingDiscountApplied        Boolean          @default(false)
+  foundingDiscountPercent        Int              @default(0)
+  /// Paid public listing boost ends at this time (city SEO pin).
+  featuredUntil                  DateTime?
+  /// NXRENT platform plan billing interval: month | year.
+  billingInterval                String           @default("month") @db.VarChar(16)
+  /// Default sales tax / GST/HST percent applied to new renter invoices (0 = off).
+  invoiceTaxRate                 Float            @default(0)
+  /// Label shown on invoices/receipts (e.g. HST, GST, Sales tax).
+  invoiceTaxLabel                String?          @db.VarChar(64)
+  selectedPlan                   PlanTier         @default(GROWTH)
+  inviteCode                     String?          @unique
+  referralDiscountAmount         Int              @default(0)
+  referralCreditBalanceMonths    Int              @default(0)
+  referralCreditRedeemedMonths   Int              @default(0)
+  /// Extra calendar days before the next subscription due date counts as overdue (admin day credits).
+  referralCreditBalanceDays      Int              @default(0)
+  /// Next NXRENT workspace subscription charge (set from successful renewal checkout; advanced on free-month redemption).
+  ownerSubscriptionNextChargeAt  DateTime?
+  /// Stripe Customer ID for NXRENT platform billing (distinct from stripeConnectAccountId which is for renter payouts).
+  stripeCustomerIdPlatform       String?          @db.VarChar(64)
+  /// Active NXRENT plan Stripe Subscription ID (sub_…).
+  stripeSubscriptionId           String?          @db.VarChar(64)
+  /// Stripe subscription status: active | trialing | past_due | canceled | unpaid | incomplete | incomplete_expired | paused.
+  stripeSubscriptionStatus       String?          @db.VarChar(32)
+  /// End of the current Stripe billing period — used to display next renewal date and skip reconcile-billing-standing for managed subscriptions.
+  stripeCurrentPeriodEnd         DateTime?
+  acceptCashPayments             Boolean          @default(true)
+  acceptSquarePayments           Boolean          @default(false)
+  acceptStripePayments           Boolean          @default(false)
+  acceptStripeAch                Boolean          @default(false)
+  acceptSquareAch                Boolean          @default(false)
+  squareApplicationId            String?
+  squareAccessToken              String?
+  squareLocationId               String?
+  /// OAuth refresh token (Connect with Square only). Used to renew squareAccessToken before expiry.
+  squareRefreshToken             String?
+  /// When squareAccessToken expires (from Square OAuth expires_at).
+  squareTokenExpiresAt           DateTime?
+  /// True when Square access token came from Connect with Square (NXRENT OAuth app). Card checkout uses the OAuth app; bank (ACH) needs the owner's Square Developer Application ID below unless fully manual.
+  squareViaOAuthConnect          Boolean          @default(false)
+  /// Owner's Square Developer Application ID for renter bank (ACH) Web Payments — required when squareViaOAuthConnect is true.
+  squareAchApplicationId         String?
+  /// Access token for squareAchApplicationId (same Square app). Empty means reuse squareAccessToken only when not OAuth Connect.
+  squareAchAccessToken           String?
+  stripePublishableKey           String?
+  stripeSecretKey                String?
+  stripeWebhookSecret            String?
+
+  /// Pass card/checkout processor fees to renters as a separate line (Stripe + Square checkout + autopay).
+  onlineConvenienceFeeEnabled   Boolean @default(false)
+  /// Percent of balance due (e.g. 3.5 = 3.5%). Used for all methods when split mode is off.
+  onlineConvenienceFeePercent   Float   @default(3.5)
+  /// Flat portion in cents (e.g. 30 = $0.30). Used for all methods when split mode is off.
+  onlineConvenienceFeeFlatCents Int     @default(30)
+  /// When true, card and ACH get independent fee settings instead of the shared global fee.
+  convenienceFeeSplitMode       Boolean @default(false)
+  /// Card-specific convenience fee enable (split mode only).
+  cardConvenienceFeeEnabled     Boolean @default(true)
+  /// Card-specific percent (e.g. 3.5 = 3.5%).
+  cardConvenienceFeePercent     Float   @default(3.5)
+  /// Card-specific flat cents (e.g. 30 = $0.30).
+  cardConvenienceFeeFlatCents   Int     @default(30)
+  /// ACH-specific convenience fee enable (split mode only).
+  achConvenienceFeeEnabled      Boolean @default(false)
+  /// ACH-specific percent (e.g. 0 = no percent).
+  achConvenienceFeePercent      Float   @default(0.0)
+  /// ACH-specific flat cents (e.g. 0 = no flat fee).
+  achConvenienceFeeFlatCents    Int     @default(0)
+
+  leaseAgreementsEnabled    Boolean              @default(false)
+  defaultLeaseTemplateKey   String?              @db.VarChar(64)
+  leaseLandlordDisplayName  String?              @db.VarChar(200)
+  /// Optional second owner / co-landlord shown on agreements when set (merge tags + standard templates).
+  leaseCoOwnerDisplayName   String?              @db.VarChar(200)
+  leaseAdditionalTerms      String?              @db.Text
+  // Full agreement when defaultLeaseTemplateKey is OWNER_CUSTOM (merge tags supported).
+  leaseCustomBody           String?              @db.Text
+  leaseExpiryAlertDays      Int                  @default(7)
+  agreementTerminology      AgreementTerminology @default(LEASE)
+  /// Optional full sentence or paragraph; otherwise primary location state fills {{governingLaw}} in templates.
+  agreementGoverningLawNote String?              @db.VarChar(500)
+
+  locations           Location[]
+  messages            Message[]
+  messageThreadStates MessageThreadState[]
+  workOrders          WorkOrder[]
+  rentPaymentPlans    RentPaymentPlan[]
+  referralsSent       Referral[]           @relation("ReferralSender")
+  referralReceived    Referral?            @relation("ReferralRecipient")
+  ambassadorReferrals AmbassadorReferral[]
+  billingRedemptions  BillingRedemption[]
+  supportTickets         SupportTicket[]
+  aiSupportConversations AiSupportConversation[]
+  waitlistEntries        WaitlistEntry[]
+  suitePublicPhotos   SuitePublicPhoto[]
+  /// Opaque token for the public join-waitlist page (`/join-waitlist/[token]`). Unique when set.
+  waitlistPublicToken String?              @unique @db.VarChar(48)
+
+  /// Public salon landing page — nxrent.com/salon/[slug]
+  publicPageEnabled          Boolean @default(false)
+  /// URL slug: lowercase letters, numbers, hyphens (3–48 chars). Unique when set.
+  publicPageSlug             String? @unique @db.VarChar(64)
+  /// Owner-written description shown on the public page hero.
+  publicPageBio              String? @db.Text
+  /// JSON array of amenity strings shown on the public page (e.g. ["WiFi","Parking"]).
+  publicPageAmenities        Json    @default("[]")
+  /// Weekly public hours: [{ day: 0-6, start: "HH:mm", end: "HH:mm" }]
+  publicPageHours            Json    @default("[]")
+  /// Public holidays / closures: [{ date: "YYYY-MM-DD", label?: string, closed?: boolean }]
+  publicPageHolidays         Json    @default("[]")
+  /// When true, show opted-in active renters on the public page community section.
+  publicPageShowRenters      Boolean @default(false)
+  /// Public prospect intake notifications and confirmation emails.
+  prospectOwnerAlertsEnabled Boolean @default(true)
+  prospectAutoReplyEnabled   Boolean @default(true)
+  prospectAutoReplySubject   String? @db.VarChar(200)
+  prospectAutoReplyBody      String? @db.Text
+  /// Owner-defined application questions shown on /apply/[token] (JSON array).
+  applicationFormQuestions   Json    @default("[]")
+  welcomePacketEnabled       Boolean @default(false)
+  welcomePacketWifi          String? @db.VarChar(500)
+  welcomePacketParking       String? @db.VarChar(1000)
+  welcomePacketRules         String? @db.Text
+  welcomePacketContacts      String? @db.Text
+
+  lateFeePolicy LateFeePolicy?
+
+  /// Weekly summary email (Growth+); cron sends when enabled and SMTP is on.
+  weeklyDigestEnabled               Boolean   @default(true)
+  weeklyDigestIncludeInvoices       Boolean   @default(true)
+  weeklyDigestIncludeRenewals       Boolean   @default(true)
+  weeklyDigestIncludeWorkOrders     Boolean   @default(true)
+  weeklyDigestIncludeSupportTickets Boolean   @default(true)
+  weeklyDigestSentAt                DateTime?
+  weeklyDigestSmsEnabled            Boolean   @default(false)
+  weeklyDigestSmsSentAt             DateTime?
+
+  /// Growth+ milestone automation: optional overrides (null = use product defaults). Renter-facing only.
+  milestoneBirthdayMessage          String? @db.Text
+  milestoneRenterAnniversaryMessage String? @db.Text
+  /// Last UTC anniversary key (`YYYY-MM-DD`) for which the platform NXRENT thank-you email was sent (see cron `nxrent-owner-anniversaries`).
+  nxrentPlatformAnniversaryLastKey  String? @db.VarChar(12)
+
+  /// Cron: sent “3 days left” workspace billing trial reminder (`/api/cron/trial-reminders`).
+  billingTrialEmail3dSentAt              DateTime?
+  /// Cron: sent “1 day left” workspace billing trial reminder.
+  billingTrialEmail1dSentAt              DateTime?
+  /// Cron: sent one “trial ended; add payment” email after the trial anchor.
+  billingTrialEndedEmailSentAt           DateTime?
+  /// Cron: day-3 trial setup nudge (missing suite and/or payment processor).
+  billingTrialSetupNudge3dSentAt         DateTime?
+  /// Cron: day-6 trial setup nudge (still missing suite and/or payment processor).
+  billingTrialSetupNudge6dSentAt         DateTime?
+  /// Cron: pre-due NXRENT plan renewal notice already sent for this charge date (dedupe).
+  ownerSubscriptionPreDueSentForChargeAt DateTime?
+
+  /// When set, 7-day NXRENT plan trial anchors here instead of createdAt (guided sandbox convert).
+  trialStartedAt DateTime?
+
+  /// Lead-gated guided sandbox (not a paying trial until converted).
+  isGuidedSandbox Boolean @default(false)
+  /// Sandbox auto-wipe deadline when still unconverted.
+  sandboxExpiresAt DateTime?
+  /// Set when "Make this my workspace" converts the sandbox into a real trial.
+  sandboxConvertedAt DateTime?
+  /// Marketing attribution for sandbox entry (e.g. home, pricing, demo-host).
+  sandboxLeadSource String? @db.VarChar(80)
+  /// Guided setup progress: { business?: true, suites?: true, renters?: true, skipped?: true }.
+  sandboxSetupProgress Json @default("{}")
+  /// Try-this checklist: { collectPayment?, sendReminder?, approveWorkOrder?, renewalAlert? }.
+  sandboxTryProgress Json @default("{}")
+  /// First-visit tooltip screens already shown: string[].
+  sandboxTooltipsSeen Json @default("[]")
+  /// Cron: sandbox drip day-1 / day-3 / day-6 emails.
+  sandboxDripDay1SentAt DateTime?
+  sandboxDripDay3SentAt DateTime?
+  sandboxDripDay6SentAt DateTime?
+  /// Sample rows tagged for optional wipe on convert (suite/tenant/invoice ids etc. stored as JSON).
+  sandboxSampleMeta Json @default("{}")
+
+  /// Primary owner requested closure; team logins disabled; purge after OWNER_PURGE_DAYS (see app logic).
+  closureRequestedAt DateTime?
+  /// OWNER_REQUESTED | ADMIN_CLOSE | INACTIVE_CLEANUP — why closure was scheduled.
+  closureReason      String?   @db.VarChar(32)
+
+  workspaceStanding      OwnerWorkspaceStanding @default(ACTIVE)
+  workspaceStandingNote  String?                @db.VarChar(500)
+  /// Timestamp of the last workspaceStanding change; used for billing hold escalation.
+  workspaceStandingSetAt DateTime?
+  /// Short lease so two plan-repair runs cannot catch up the same owner at once.
+  planRepairLeaseUntil DateTime?
+
+  teamMembers OwnerTeamMember[]
+  teamInvites OwnerTeamInvite[]
+  customRoles OwnerCustomRole[]
+
+  /// Map preview and embedded map default when the account has multiple locations.
+  defaultMapLocationId String?
+  defaultMapLocation   Location? @relation("SalonOwnerDefaultMapLocation", fields: [defaultMapLocationId], references: [id], onDelete: SetNull)
+
+  /// Document vault: extra purchased storage (GB), added to plan-included amount (see lib/plans).
+  documentVaultExtraStorageGb      Int     @default(0)
+  /// When false, renters can still open Documents but cannot upload (owner-shared files only).
+  tenantPortalRenterUploadsEnabled Boolean @default(true)
+
+  /// Block renter portal checkout until a current INSURANCE vault document exists (Growth+).
+  coiPortalGateEnabled Boolean @default(false)
+
+  /// When true, owners can split open invoices into installment plans and see plan badges in Collections.
+  paymentPlansEnabled Boolean @default(true)
+
+  /// Scale: HTTPS endpoint for outbound events (invoice.paid, tenant.created, tenant.move_out).
+  outboundWebhookUrl     String? @db.VarChar(2048)
+  outboundWebhookSecret  String? @db.VarChar(128)
+  outboundWebhookEnabled Boolean @default(false)
+
+  workspaceDomainMappings WorkspaceDomainMapping[]
+
+  workspaceAuditLogs OwnerWorkspaceAuditLog[]
+
+  /// Security Deposit Center: when true, the deposit tracking hub is visible to this owner.
+  securityDepositEnabled Boolean @default(false)
+
+  /// Multi-property management module. Platform-admin only; default off for all workspaces.
+  propertiesModuleEnabled     Boolean   @default(false)
+  propertiesModuleEnabledAt   DateTime?
+  propertiesModuleDisabledAt  DateTime?
+
+  propertyPortalConfig     PropertyPortalConfig?
+  managedProperties        ManagedProperty[]
+  propertyUnits            PropertyUnit[]
+  propertyTenants          PropertyTenant[]
+  propertyLeases           PropertyLease[]
+  propertyLedgerEntries    PropertyLedgerEntry[]
+  propertyNotices          PropertyNotice[]
+  propertyNoticeEmails     PropertyNoticeEmail[]
+  propertyApiKeys          PropertyApiKey[]
+  propertyTenantInvites    PropertyTenantInvite[]
+  propertyTenantSessions   PropertyTenantSession[]
+  propertyApplicationFees  PropertyApplicationFee[]
+  propertyTickets          PropertyTicket[]
+
+  /// Vacancy matching and prospect follow-up automation.
+  vacancyMatchingEnabled       Boolean @default(true)
+  /// Automatically invite the best eligible prospect when a vacancy is detected.
+  vacancyAutoSendEnabled       Boolean @default(false)
+  prospectFollowUpEnabled      Boolean @default(true)
+  failedPaymentRecoveryEnabled Boolean @default(true)
+  /// Public self-service tour booking settings.
+  tourBookingEnabled           Boolean @default(false)
+  /// Automatically mark unattended tours as no-shows and email a fresh booking link.
+  tourNoShowRecoveryEnabled    Boolean @default(true)
+  tourSlotMinutes              Int     @default(30)
+  tourBufferMinutes            Int     @default(15)
+  /// Array of { day, start, end } weekly availability windows.
+  tourAvailability             Json    @default("[]")
+
+  /// NXRENT Sign+ add-on (separate Stripe subscription; see billing webhook kind nxrent_sign_plus).
+  signPlusActive           Boolean   @default(false)
+  signPlusSubscriptionId   String?   @db.VarChar(128)
+  signPlusUpdatedAt        DateTime?
+
+  ownerDocuments           OwnerDocument[]
+  publicPageDailyStats     SalonPublicPageDailyStat[]
+  complianceSpecialtyRules ComplianceSpecialtyRule[]
+  complianceJurisdictions  ComplianceJurisdictionProfile[]
+  documentUploadRequests   DocumentUploadRequest[]
+  tenantLocationTransfers  TenantLocationTransfer[]
+  emailTemplateConfig      OwnerEmailTemplateConfig?
+  emailLogs                EmailLog[]
+  smsLogs                  SmsLog[]
+  smsUsageMonths           SmsUsageMonth[]
+  nxrentPlanPayments       NxrentPlanPayment[]
+  agreementTemplates       AgreementTemplate[]
+  agreementDocuments       AgreementDocument[]
+  agreementSignatureUsage  AgreementSignatureUsage[]
+  adminDisputes            AdminOwnerDispute[]
+  sandboxFunnelEvents      SandboxFunnelEvent[]
+
+  @@index([isGuidedSandbox, sandboxExpiresAt])
+  @@index([isGuidedSandbox, sandboxConvertedAt])
+}
+
+/// Historical NXRENT SaaS contracts. currentOwnerId is a unique active slot;
+/// ownerId is also the workspace identity in NXRENT (locations belong to it).
+model OwnerBillingSubscription {
+  id                       String   @id @default(cuid())
+  ownerId                  String
+  owner                    SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  currentOwnerId           String?  @unique
+  providerSubscriptionId   String   @unique
+  providerCustomerId       String
+  planId                   String
+  status                   String   @default("active")
+  providerStatus           String
+  billingPeriodStart       DateTime?
+  billingPeriodEnd         DateTime?
+  originalPaymentFailedAt  DateTime?
+  nextRetryAt              DateTime?
+  holdAt                   DateTime?
+  suspendAt                DateTime?
+  cancelAt                 DateTime?
+  canceledAt               DateTime?
+  reactivatedAt            DateTime?
+  lastSuccessfulPaymentAt  DateTime?
+  leaseToken               String?
+  leaseUntil               DateTime?
+  lastError                String?
+  lastReconciledAt          DateTime?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  invoices                 OwnerBillingInvoice[]
+  events                   OwnerBillingEvent[]
+  @@index([ownerId, createdAt])
+  @@index([currentOwnerId, status])
+}
+
+/// Separate invoice state and retry intent survive process restarts.
+model OwnerBillingInvoice {
+  id                    String @id @default(cuid())
+  subscriptionId        String
+  subscription          OwnerBillingSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  providerInvoiceId     String @unique
+  status                String
+  amountRemaining       Int
+  currency              String
+  failedAt              DateTime?
+  paidAt                DateTime?
+  retryStartedAt        DateTime?
+  retryCompletedAt      DateTime?
+  retryAttemptCount     Int?
+  retryError            String?
+  hostedInvoiceUrl      String?
+  invoicePdf            String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  @@index([subscriptionId, status, failedAt])
+}
+
+/// Transactional audit/outbox: one durable notification per transition/episode.
+model OwnerBillingEvent {
+  id               String @id @default(cuid())
+  subscriptionId   String
+  subscription     OwnerBillingSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  dedupeKey        String @unique
+  kind             String
+  detail           String
+  notify           Boolean @default(false)
+  sentAt           DateTime?
+  deliveryLeaseUntil DateTime?
+  deliveryError    String?
+  createdAt        DateTime @default(now())
+  @@index([notify, sentAt, deliveryLeaseUntil])
+  @@index([subscriptionId, createdAt])
+}
+
+/// One reusable checkout reservation per workspace prevents concurrent purchases.
+model OwnerBillingCheckout {
+  ownerId String @id
+  attemptKey String
+  planId String
+  interval String
+  sessionId String?
+  url String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+/// Restricted customer eligibility. Never contains workspace content.
+model CustomerEligibility {
+  id String @id @default(cuid())
+  emailHash String @unique
+  authUserId String?
+  providerCustomerId String?
+  introRedeemedAt DateTime?
+  requiresReview Boolean @default(false)
+  exceptionUntil DateTime?
+  returnedAt DateTime?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([authUserId])
+  @@index([expiresAt])
+}
+
+/// Personal profile has a bounded lifetime independent of financial retention.
+model FormerCustomer {
+  id String @id @default(cuid())
+  previousWorkspaceId String @unique
+  eligibilityId String?
+  authUserId String?
+  name String?
+  email String?
+  phone String?
+  originalSignupAt DateTime
+  closedAt DateTime
+  previousPlan String
+  returnedAt DateTime?
+  retainedUntil DateTime
+  createdAt DateTime @default(now())
+  @@index([authUserId, closedAt])
+  @@index([retainedUntil])
+}
+
+/// Durable, idempotent permanent-closure job and restore suppression marker.
+model WorkspaceClosureJob {
+  id String @id @default(cuid())
+  ownerId String @unique
+  authUserId String?
+  revokedMemberUserIds String[] @default([])
+  formerCustomerId String?
+  status String @default("cancel_pending")
+  reason String @db.VarChar(200)
+  feedback String? @db.VarChar(2000)
+  feedbackExpiresAt DateTime
+  legalHold Boolean @default(false)
+  legalHoldReason String? @db.VarChar(500)
+  manifest Json @default("[]")
+  cancellationConfirmedAt DateTime?
+  credentialsRevokedAt DateTime?
+  financialArchivedAt DateTime?
+  filesDeletedAt DateTime?
+  contentDeletedAt DateTime?
+  verifiedAt DateTime?
+  completedAt DateTime?
+  ownerNotifiedAt DateTime?
+  adminNotifiedAt DateTime?
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  leaseToken String?
+  leaseUntil DateTime?
+  lastError String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, nextAttemptAt, leaseUntil])
+}
+
+/// Minimal tax/payment/dispute/audit ledger, separately restricted from profiles.
+model RetainedWorkspaceRecord {
+  id String @id @default(cuid())
+  previousWorkspaceId String
+  kind String
+  referenceId String
+  data Json
+  retainedUntil DateTime
+  createdAt DateTime @default(now())
+  @@unique([previousWorkspaceId, kind, referenceId])
+  @@index([retainedUntil])
+}
+
+/// Funnel analytics for guided sandboxes (entered, setup_done, tried_billing, converted, …).
+model SandboxFunnelEvent {
+  id        String     @id @default(cuid())
+  ownerId   String?
+  owner     SalonOwner? @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  email     String?    @db.VarChar(320)
+  event     String     @db.VarChar(64)
+  meta      Json?
+  createdAt DateTime   @default(now())
+
+  @@index([event, createdAt])
+  @@index([ownerId, createdAt])
+  @@index([email, createdAt])
+}
+
+model SmsUsageMonth {
+  id        String     @id @default(cuid())
+  ownerId   String
+  owner     SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// UTC calendar month, e.g. 2026-08
+  yearMonth String     @db.VarChar(7)
+  sentCount Int        @default(0)
+  updatedAt DateTime   @updatedAt
+
+  @@unique([ownerId, yearMonth])
+  @@index([ownerId])
+}
+
+/// Maps a custom hostname (e.g. rent.salon.com) to a salon workspace for white-label / DNS routing.
+model WorkspaceDomainMapping {
+  id           String     @id @default(cuid())
+  hostname     String     @unique @db.VarChar(255)
+  salonOwnerId String
+  salonOwner   SalonOwner @relation(fields: [salonOwnerId], references: [id], onDelete: Cascade)
+  notes        String?    @db.VarChar(500)
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([salonOwnerId])
+}
+
+model OwnerTeamMember {
+  id      String     @id @default(cuid())
+  ownerId String
+  owner   SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  roleType     OwnerTeamRoleType @default(STANDARD)
+  standardRole OwnerStandardRole @default(VIEWER)
+  customRoleId String?
+  customRole   OwnerCustomRole?  @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
+
+  /// ALL grants workspace-wide access; ASSIGNED limits location-backed records.
+  locationScope String                    @default("ALL") @db.VarChar(16)
+  locations     OwnerTeamMemberLocation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([ownerId, userId])
+  @@index([ownerId])
+  @@index([userId])
+}
+
+model OwnerTeamMemberLocation {
+  id         String          @id @default(cuid())
+  memberId   String
+  member     OwnerTeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  locationId String
+  location   Location        @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  createdAt  DateTime        @default(now())
+
+  @@unique([memberId, locationId])
+  @@index([locationId])
+}
+
+model OwnerTeamInvite {
+  id      String     @id @default(cuid())
+  ownerId String
+  owner   SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  email String
+  token String @unique
+
+  roleType     OwnerTeamRoleType @default(STANDARD)
+  standardRole OwnerStandardRole @default(VIEWER)
+  customRoleId String?
+  customRole   OwnerCustomRole?  @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
+
+  locationScope String                    @default("ALL") @db.VarChar(16)
+  locations     OwnerTeamInviteLocation[]
+
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([ownerId, createdAt])
+  @@index([email])
+}
+
+model OwnerTeamInviteLocation {
+  id         String          @id @default(cuid())
+  inviteId   String
+  invite     OwnerTeamInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  locationId String
+  location   Location        @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  createdAt  DateTime        @default(now())
+
+  @@unique([inviteId, locationId])
+  @@index([locationId])
+}
+
+model OwnerCustomRole {
+  id        String     @id @default(cuid())
+  ownerId   String
+  owner     SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  permissions OwnerCustomRolePermission[]
+  members     OwnerTeamMember[]
+  invites     OwnerTeamInvite[]
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+}
+
+model OwnerCustomRolePermission {
+  id        String          @id @default(cuid())
+  roleId    String
+  role      OwnerCustomRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  key       String
+  createdAt DateTime        @default(now())
+
+  @@unique([roleId, key])
+  @@index([key])
+}
+
+model LateFeePolicy {
+  id                   String     @id @default(cuid())
+  ownerId              String     @unique
+  owner                SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  enabled              Boolean    @default(false)
+  feeType              String     @default("FLAT")
+  feeAmount            Float      @default(25)
+  gracePeriodDays      Int        @default(5)
+  /// ONE_TIME, DAILY_UNTIL_PAID, or MONTHLY_UNTIL_PAID.
+  feeSchedule          String     @default("ONE_TIME")
+  /// Optional cap for total late-fee charges generated from one overdue invoice.
+  feeMaxTotal          Float?
+  /// When true, cron creates late-fee invoices after grace past due (uses feeType/feeAmount).
+  autoApplyLateFee     Boolean    @default(false)
+  autoRetryEnabled     Boolean    @default(false)
+  autoRetryDays        Int        @default(3)
+  autoRetryMax         Int        @default(3)
+  /// Dunning email sequences — automated reminders before and after invoice due dates.
+  dunningEnabled       Boolean    @default(false)
+  /// Days before due date to send a pre-due reminder (null = disabled).
+  dunningDaysBeforeDue Int?
+  /// Days after due date for first overdue reminder (null = disabled).
+  dunningDaysAfterDue1 Int?       @default(3)
+  /// Days after due date for second overdue reminder (null = disabled).
+  dunningDaysAfterDue2 Int?       @default(7)
+  /// Days after due date for final overdue reminder (null = disabled).
+  dunningDaysAfterDue3 Int?       @default(14)
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  @@index([ownerId])
+}
+
+enum SuiteUnitKind {
+  BOOTH
+  SUITE
+  ROOM
+  STATION
+  STUDIO
+}
+
+model Location {
+  id        String   @id @default(cuid())
+  name      String
+  address   String?
+  city      String?
+  state     String?
+  zipCode   String?
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ownerId String
+  owner   SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  suites                          Suite[]
+  tenants                         Tenant[]
+  ownerDocuments                  OwnerDocument[]
+  salonOwnersWithThisAsMapDefault SalonOwner[]              @relation("SalonOwnerDefaultMapLocation")
+  teamMemberAssignments           OwnerTeamMemberLocation[]
+  teamInviteAssignments           OwnerTeamInviteLocation[]
+
+  @@index([ownerId])
+}
+
+model Suite {
+  id        String        @id @default(cuid())
+  name      String
+  unitKind  SuiteUnitKind @default(SUITE)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  tenants Tenant[]
+
+  /// When true, this suite appears on the owner's public salon landing page.
+  publicListingEnabled     Boolean            @default(false)
+  /// AVAILABLE | WAITLIST | COMING_SOON
+  publicListingStatus      String             @default("AVAILABLE") @db.VarChar(20)
+  /// Display price shown publicly (may differ from actual rent). Null = not shown.
+  publicListingPrice       Float?
+  /// Square footage displayed on the public listing.
+  publicListingSqFt        Int?
+  /// Short note shown on the public card (e.g. "Corner unit with natural light").
+  publicListingNote        String?            @db.VarChar(300)
+  /// Date the suite will be available (shown when status is COMING_SOON or WAITLIST).
+  publicListingAvailableAt DateTime?
+  /// JSON array of amenity strings for this suite (e.g. ["Private Sink","Storage"]).
+  publicListingAmenities   Json               @default("[]")
+  /// Paid vacancy spotlight pin on city / city×niche booth-rent directories.
+  spotlightUntil           DateTime?
+  publicPhotos             SuitePublicPhoto[]
+
+  @@index([locationId])
+  @@index([spotlightUntil])
+}
+
+model SuitePublicPhoto {
+  id        String   @id @default(cuid())
+  ownerId   String
+  suiteId   String
+  fileName  String   @db.VarChar(255)
+  mimeType  String   @db.VarChar(80)
+  sizeBytes Int
+  sortOrder Int      @default(0)
+  /// GENERAL | BEFORE | AFTER — BEFORE/AFTER pair into public photo stories.
+  kind      String   @default("GENERAL") @db.VarChar(16)
+  caption   String?  @db.VarChar(120)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  suite Suite      @relation(fields: [suiteId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+  @@index([suiteId, sortOrder])
+}
+
+model Tenant {
+  id                               String           @id @default(cuid())
+  name                             String
+  email                            String?
+  phone                            String?
+  /// Transactional email (invoices, reminders). Default on; renter or owner can turn off.
+  emailNotificationsEnabled        Boolean          @default(true)
+  /// SMS rent reminders. Opt-in only. Requires a verified mobile number.
+  smsNotificationsEnabled          Boolean          @default(false)
+  smsConsentAt                     DateTime?
+  /// Separate acknowledgment of NXRENT's SMS privacy disclosure.
+  smsPrivacyAcknowledgedAt         DateTime?
+  phoneVerifiedAt                  DateTime?
+  phoneVerifyCodeHash              String?          @db.VarChar(64)
+  phoneVerifyExpiresAt             DateTime?
+  phoneVerifySentAt                DateTime?
+  businessName                     String?          @db.VarChar(160)
+  /// Workspace compliance specialty key, for example COSMETOLOGIST or NAIL_TECHNICIAN.
+  specialty                        String?          @db.VarChar(64)
+  birthDate                        DateTime?        @db.Date
+  /// Owner in-app/push: reminded 1 UTC day before birthday (calendar year of the upcoming birthday).
+  birthdayOwnerDayBeforeSentYear   Int?
+  /// Owner in-app/push: reminded on birthday (calendar year of that birthday).
+  birthdayOwnerDayOfSentYear       Int?
+  /// Renter email/portal: birthday automation sent (calendar year of that birthday).
+  birthdayRenterMessageSentYear    Int?
+  /// Renter email/portal: work anniversary automation sent (calendar year of that anniversary).
+  renterAnniversaryMessageSentYear Int?
+  /// Optional ID / number on file for salon records (not a document upload).
+  driversLicenseNumber             String?          @db.VarChar(64)
+  driversLicenseState              String?          @db.VarChar(2)
+  driversLicenseExpiresAt          DateTime?        @db.Date
+  websiteUrl                       String?          @db.VarChar(255)
+  instagramUrl                     String?          @db.VarChar(255)
+  facebookUrl                      String?          @db.VarChar(255)
+  tiktokUrl                        String?          @db.VarChar(255)
+  emergencyContactName             String?          @db.VarChar(120)
+  emergencyContactRelationship     String?          @db.VarChar(120)
+  emergencyContactPhone            String?          @db.VarChar(40)
+  emergencyContactEmail            String?          @db.VarChar(255)
+  emergencyContactAddress          String?          @db.VarChar(255)
+  /// Renter mailing / home address (not the salon location).
+  homeAddressLine                  String?          @db.VarChar(255)
+  homeCity                         String?          @db.VarChar(120)
+  homeState                        String?          @db.VarChar(64)
+  homeZipCode                      String?          @db.VarChar(20)
+  /// Set when address was confirmed via address search (lookup) on save.
+  homeAddressVerifiedAt            DateTime?
+  /// Held on file; not tied to invoices. Null = not tracked.
+  securityDepositAmount            Float?
+  monthlyRent                      Float            @default(0)
+  billingCadence                   BillingCadence   @default(MONTHLY)
+  billingCadenceCustom             String?
+  /// Versioned advanced recurring schedule. Legacy scalar fields remain populated for backward compatibility.
+  billingScheduleConfig            Json?
+  billingMonthlyChargeDays         String?          @db.VarChar(128)
+  /// JS getDay() 0=Sun … 6=Sat — day each week auto/manual weekly invoice runs (null = Monday).
+  billingWeeklyInvoiceWeekday      Int?
+  billingWorkScheduleNote          String?          @db.VarChar(500)
+  // Booth days: JS getDay() bitmask Sun=1...Sat=64. Mon-Fri=62. 0 = Mon-Fri default.
+  scheduleWorkdayMask              Int              @default(0)
+  // Per-day $ override; null = monthlyRent / scheduled workdays in month.
+  scheduleDayRate                  Float?
+  // When true, monthlyRent is treated as $ per booth day (x scheduled days). When false, monthlyRent is one pool split across scheduled days in the month.
+  scheduleRentIsPerDay             Boolean          @default(false)
+  // Bill from calendar workdays + day credits (vs flat monthly only).
+  scheduleBillingEnabled           Boolean          @default(false)
+  // PATTERN = recurring weekdays mask; PICKED = explicit calendar dates.
+  scheduleWorkMode                 String           @default("PATTERN") @db.VarChar(16)
+  // Days after invoice creation that payment is due (late fees use invoice.dueDate).
+  defaultInvoiceDueDays            Int              @default(7)
+  /// When true, cron creates one monthly rent invoice on charge days (flat billing only).
+  autoMonthlyInvoiceEnabled        Boolean          @default(false)
+  /// When true, auto-generated invoices apply available account credit before the renter is charged.
+  autoInvoiceApplyAccountCredit    Boolean          @default(false)
+  /// When true, owner auto late-fee policy may create late-fee invoices for this renter's overdue balances.
+  followAutoLateFeePolicy          Boolean          @default(true)
+  accountCreditBalance             Float            @default(0)
+  leaseTemplateKey                 String?          @db.VarChar(64)
+  leaseAgreementRendered           String?          @db.Text
+  leaseAcknowledgedAt              DateTime?
+  /// Legal name typed in the portal to electronically sign the lease.
+  leaseSignedName                  String?          @db.VarChar(200)
+  leaseSignatureData               String?          @db.Text
+  status                           TenantStatus     @default(ACTIVE)
+  moveInDate                       DateTime?
+  welcomePacketSentAt              DateTime?
+  /// Contractual lease term start (optional; may differ from physical move-in).
+  leaseStartsAt                    DateTime?        @db.Date
+  leaseEndsAt                      DateTime?
+  /// Planned or actual move-out (optional).
+  moveOutDate                      DateTime?        @db.Date
+  /// When set, renter portal shows Move-out nav + checklist until move-out is processed.
+  moveOutChecklistEnabledAt        DateTime?
+  /// Owner roster flag: renter is preparing to vacate (shown on directory + vacating filter).
+  readyToVacateAt                  DateTime?
+  autoPayEnabled                   Boolean          @default(false)
+  /// When true, autopay applies account credit before charging the saved card/bank method.
+  autoPayUseAccountCredit          Boolean          @default(true)
+  paymentProvider                  PaymentProvider?
+  paymentMethod                    PaymentMethod?
+  paymentLast4                     String?
+  /// Platform Stripe Customer (`cus_…`) when salon uses NXRENT collects; must match the account used for PaymentIntents.
+  stripeCustomerId                 String?
+  stripePaymentMethodId            String?
+  squareCustomerId                 String?
+  squareCardId                     String?
+  /// Square stored bank account (`bact:…`) for ACH checkout / autopay.
+  squareBankAccountId              String?
+  /// Reusable Square ACH authorization (`bauth:…`) for off-session autopay charges.
+  squareBankAuthToken              String?
+  createdAt                        DateTime         @default(now())
+  updatedAt                        DateTime         @updatedAt
+  /// Last time the renter loaded the tenant portal (throttled writes).
+  portalLastSeenAt                 DateTime?
+
+  /// Acquisition attribution copied from WaitlistEntry on move-in (or MANUAL for owner-added renters).
+  leadSource                       String?          @db.VarChar(32)
+  leadSourceDetail                 String?          @db.VarChar(160)
+  leadSourceUrl                    String?          @db.VarChar(500)
+  utmSource                        String?          @db.VarChar(100)
+  utmMedium                        String?          @db.VarChar(100)
+  utmCampaign                      String?          @db.VarChar(160)
+
+  userId     String?  @unique
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// Tenant always belongs to a location, even if unassigned from a unit.
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  /// Nullable to allow "unassigned" renters (remove from booth without deleting).
+  suiteId String?
+  suite   Suite?  @relation(fields: [suiteId], references: [id], onDelete: SetNull)
+
+  invoices                    Invoice[]
+  payments                    Payment[]
+  messages                    Message[]
+  messageThreadStates         MessageThreadState[]
+  workOrders                  WorkOrder[]
+  rentPaymentPlans            RentPaymentPlan[]
+  supportTickets              SupportTicket[]
+  scheduleCredits             TenantScheduleCredit[]
+  pickedWorkDates             TenantPickedWorkDate[]
+  accountCreditAdjustments    TenantAccountCreditAdjustment[]
+  documents                   TenantDocument[]
+  documentUploadRequests      DocumentUploadRequest[]
+  securityDepositLedger       TenantSecurityDepositLedger[]
+  securityDepositCloseouts    SecurityDepositCloseout[]
+  locationTransfers           TenantLocationTransfer[]
+  /// JSON string[] of manually completed onboarding checklist step ids (merged with auto-detected steps in API).
+  onboardingChecklistDone     Json                            @default("[]")
+  /// Free-text answers for onboarding flow "text" resources: { "{taskId}:{resourceId}": "..." }.
+  onboardingFlowTextResponses Json                            @default("{}")
+  leaseRenewalIntent          LeaseRenewalIntent              @default(NONE)
+  leaseRenewalRespondedAt     DateTime?
+  /// When we sent the renter the in-app/email lease renewal prompt (cron).
+  leaseRenewalPromptedAt      DateTime?
+  /// When we alerted the owner that this tenant's lease expired with no renewal decision.
+  leaseExpiredOwnerAlertedAt  DateTime?
+  leaseRenewalOwnerStage      LeaseRenewalOwnerStage          @default(IDLE)
+  leaseRenewalOwnerStageAt    DateTime?
+  agreementDocuments          AgreementDocument[]
+  agreementRecipients         AgreementRecipient[]
+
+  @@index([status])
+  @@index([locationId])
+  @@index([suiteId])
+  @@index([leadSource])
+}
+
+model TenantDocument {
+  id                        String                   @id @default(cuid())
+  tenantId                  String
+  tenant                    Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  label                     String?                  @db.VarChar(200)
+  fileName                  String                   @db.VarChar(255)
+  mimeType                  String                   @db.VarChar(128)
+  sizeBytes                 Int
+  externalUrl               String?                  @db.VarChar(2048)
+  /// When true, renter can list/download in portal (Growth+ vault).
+  visibleInPortal           Boolean                  @default(false)
+  expiresAt                 DateTime?
+  /// Optional bucket: HEADSHOT, LICENSE, CE, INSURANCE, W9_TAX, LEASE, OTHER (renter uploads + owner sorting).
+  docCategory               String?                  @db.VarChar(32)
+  /// OCR is assistive only; extracted fields must be confirmed by an owner or renter.
+  ocrStatus                 String?                  @db.VarChar(24)
+  ocrText                   String?                  @db.Text
+  ocrExtracted              Json?
+  ocrScannedAt              DateTime?
+  uploadRequestId           String?                  @unique
+  uploadRequest             DocumentUploadRequest?   @relation(fields: [uploadRequestId], references: [id], onDelete: SetNull)
+  securityDepositCloseoutId String?
+  securityDepositCloseout   SecurityDepositCloseout? @relation(fields: [securityDepositCloseoutId], references: [id], onDelete: SetNull)
+  createdAt                 DateTime                 @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([securityDepositCloseoutId, createdAt])
+}
+
+model ComplianceSpecialtyRule {
+  id               String     @id @default(cuid())
+  ownerId          String
+  owner            SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  specialty        String     @db.VarChar(64)
+  label            String     @db.VarChar(120)
+  requireLicense   Boolean    @default(true)
+  requireInsurance Boolean    @default(true)
+  requireCe        Boolean    @default(false)
+  active           Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@unique([ownerId, specialty])
+  @@index([ownerId, active])
+}
+
+/// Owner-maintained compliance references and reminder timing for states where the workspace operates.
+model ComplianceJurisdictionProfile {
+  id               String     @id @default(cuid())
+  ownerId          String
+  owner            SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  state            String     @db.VarChar(2)
+  label            String?    @db.VarChar(120)
+  boardUrl         String?    @db.VarChar(2048)
+  licenseLookupUrl String?    @db.VarChar(2048)
+  reminderDays     Json       @default("[30,14,7]")
+  active           Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@unique([ownerId, state])
+  @@index([ownerId, active])
+}
+
+model DocumentUploadRequest {
+  id          String                      @id @default(cuid())
+  ownerId     String
+  owner       SalonOwner                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tenantId    String
+  tenant      Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  docCategory String                      @db.VarChar(32)
+  title       String                      @db.VarChar(160)
+  note        String?                     @db.VarChar(1000)
+  dueAt       DateTime?                   @db.Date
+  status      DocumentUploadRequestStatus @default(OPEN)
+  sentAt      DateTime?
+  fulfilledAt DateTime?
+  document    TenantDocument?
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+
+  @@index([ownerId, status, dueAt])
+  @@index([tenantId, status, createdAt])
+}
+
+// Owner-added balance on account credit (retail, goodwill); optional note per change.
+model TenantAccountCreditAdjustment {
+  id               String   @id @default(cuid())
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  amount           Float
+  note             String?  @db.VarChar(500)
+  /// Optional tag matching invoice billingPeriodKey (e.g. 2026-04) for bookkeeping / display.
+  billingPeriodKey String?  @db.VarChar(32)
+  createdAt        DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+/// Ledger for security deposit returns (and future on-file adjustments). Negative amount = returned to renter.
+model TenantSecurityDepositLedger {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  amount    Float
+  note      String?  @db.VarChar(500)
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+model SecurityDepositCloseout {
+  id             String           @id @default(cuid())
+  tenantId       String
+  tenant         Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  statementCode  String           @unique @db.VarChar(32)
+  status         String           @default("ISSUED") @db.VarChar(20)
+  originalAmount Float
+  deductions     Json             @default("[]")
+  refundAmount   Float
+  note           String?          @db.Text
+  /// Owner-provided receipt/photo links supporting deductions and condition notes.
+  evidence       Json             @default("[]")
+  /// Durable closeout checklist for keys, inspection, balance, deposit, and access.
+  checklist      Json             @default("{}")
+  issuedAt       DateTime         @default(now())
+  acknowledgedAt DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  attachments    TenantDocument[]
+
+  @@index([tenantId, issuedAt])
+  @@index([status, issuedAt])
+}
+
+/// Transfer history. Future effectiveAt rows stay PENDING until cron/API apply.
+model TenantLocationTransfer {
+  id               String     @id @default(cuid())
+  tenantId         String
+  tenant           Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ownerId          String
+  owner            SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  fromLocationId   String
+  fromLocationName String     @db.VarChar(200)
+  fromSuiteId      String?
+  fromSuiteName    String?    @db.VarChar(200)
+  toLocationId     String
+  toLocationName   String     @db.VarChar(200)
+  toSuiteId        String?
+  toSuiteName      String?    @db.VarChar(200)
+  effectiveAt      DateTime
+  /// PENDING | APPLIED | CANCELLED — existing rows backfill as APPLIED.
+  status           String     @default("APPLIED") @db.VarChar(16)
+  appliedAt        DateTime?
+  /// Snapshotted rents for mid-month proration when rates differ.
+  fromMonthlyRent  Float?
+  toMonthlyRent    Float?
+  note             String?    @db.VarChar(1000)
+  createdByUserId  String?
+  createdAt        DateTime   @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([ownerId, createdAt])
+  @@index([status, effectiveAt])
+  @@index([tenantId, status])
+}
+
+// Explicit booth/work dates chosen on calendar (scheduleWorkMode PICKED).
+model TenantPickedWorkDate {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  workDate  DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, workDate])
+  @@index([tenantId, workDate])
+}
+
+// Owner full-day credit for schedule billing (reduces billable days).
+model TenantScheduleCredit {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  creditDate DateTime @db.Date
+  note       String?  @db.VarChar(500)
+  createdAt  DateTime @default(now())
+
+  @@unique([tenantId, creditDate])
+  @@index([tenantId, creditDate])
+}
+
+model Message {
+  id           String   @id @default(cuid())
+  ownerId      String
+  tenantId     String
+  senderRole   UserRole
+  senderUserId String?
+  body         String
+  /// IN_APP | SMS | SYSTEM
+  channel      String   @default("IN_APP") @db.VarChar(16)
+  smsLogId     String?  @unique
+  workOrderId  String?
+  createdAt    DateTime @default(now())
+
+  owner       SalonOwner          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  smsLog      SmsLog?             @relation(fields: [smsLogId], references: [id], onDelete: SetNull)
+  workOrder   WorkOrder?          @relation(fields: [workOrderId], references: [id], onDelete: SetNull)
+  attachments MessageAttachment[]
+
+  @@index([ownerId, tenantId, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([workOrderId, createdAt])
+  @@index([ownerId, channel, createdAt])
+}
+
+model MessageAttachment {
+  id               String   @id @default(cuid())
+  messageId        String
+  mimeType         String
+  fileName         String
+  sizeBytes        Int
+  uploadedByUserId String?
+  createdAt        DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+}
+
+/// Per owner/renter thread metadata for inbox cleanup controls.
+model MessageThreadState {
+  id                    String    @id @default(cuid())
+  ownerId               String
+  tenantId              String
+  ownerArchivedAt       DateTime?
+  ownerArchivedByUserId String?
+  tenantArchivedAt      DateTime?
+  /// When the owner last opened this thread in Inbox (GET /api/messages?tenantId=…).
+  ownerLastReadAt       DateTime?
+  /// When the renter last opened this thread in the portal (GET /api/messages as tenant).
+  tenantLastReadAt      DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  owner  SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tenant Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, tenantId])
+  @@index([ownerId, ownerArchivedAt, updatedAt])
+  @@index([tenantId, tenantArchivedAt, updatedAt])
+}
+
+model Invoice {
+  id                      String        @id @default(cuid())
+  tenantId                String
+  amount                  Float
+  status                  InvoiceStatus @default(PENDING)
+  dueDate                 DateTime?
+  paidAt                  DateTime?
+  note                    String?       @db.Text
+  /// Rent/base amount before tax when tax is applied; null means amount is all-in legacy.
+  rentSubtotal            Float?
+  /// Tax percent applied at invoice creation (0 = none).
+  taxRate                 Float         @default(0)
+  /// Tax amount included in `amount` when taxRate > 0.
+  taxAmount               Float         @default(0)
+  /// Display label (HST, GST, Sales tax, etc.).
+  taxLabel                String?       @db.VarChar(64)
+  /// Null = use renter default. False blocks auto late fees for this invoice only.
+  followAutoLateFeePolicy Boolean?
+  // Dedupe key: YYYY-MM | YYYY-Www | YYYY-MM-DD | YYYYMMDD-YYYYMMDD (custom range).
+  billingPeriodKey        String?       @db.VarChar(32)
+  /// Short lease so two autopay runners cannot charge the same open invoice.
+  autopayLeaseUntil       DateTime?
+  /// Latest secure renter-portal payment link sent by SMS.
+  payByTextToken          String?       @unique @db.VarChar(64)
+  payByTextSentAt         DateTime?
+  payByTextClickedAt      DateTime?
+  payByTextClickCount     Int           @default(0)
+  payByTextExpiresAt      DateTime?
+  /// Stripe dispute id (`du_…`) when a chargeback/inquiry is open or closed on this invoice.
+  disputeId               String?       @db.VarChar(64)
+  /// Stripe dispute status (needs_response, under_review, won, lost, …).
+  disputeStatus           String?       @db.VarChar(40)
+  disputeReason           String?       @db.VarChar(80)
+  disputeAmount           Float?
+  disputeDueBy            DateTime?
+  disputeOpenedAt         DateTime?
+  disputeClosedAt         DateTime?
+  /// Owner evidence prep checklist: `{ itemKey: boolean }`.
+  disputeEvidenceChecklist Json         @default("{}")
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+  /// Owner hid a canceled invoice from the Transactions ledger.
+  archivedAt              DateTime?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payments Payment[]
+  rentPlanInstallments RentPaymentPlanInstallment[]
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([archivedAt])
+  @@index([tenantId, billingPeriodKey])
+  @@index([disputeStatus, disputeDueBy])
+  @@index([disputeId])
+}
+
+/// Owner-created installment schedule splitting rent across multiple due dates.
+model RentPaymentPlan {
+  id              String   @id @default(cuid())
+  ownerId         String
+  tenantId        String
+  sourceInvoiceId String?
+  totalAmount     Float
+  installmentCount Int
+  status          String   @default("ACTIVE") @db.VarChar(24)
+  note            String?  @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  owner        SalonOwner                   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tenant       Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  installments RentPaymentPlanInstallment[]
+
+  @@index([ownerId, status, createdAt])
+  @@index([tenantId, status])
+}
+
+model RentPaymentPlanInstallment {
+  id        String    @id @default(cuid())
+  planId    String
+  sequence  Int
+  amount    Float
+  dueDate   DateTime
+  invoiceId String?
+  status    String    @default("PENDING") @db.VarChar(24)
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  plan    RentPaymentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  invoice Invoice?        @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@unique([planId, sequence])
+  @@index([planId, dueDate])
+  @@index([invoiceId])
+}
+
+model Payment {
+  id                    String              @id @default(cuid())
+  tenantId              String
+  invoiceId             String?
+  amount                Float
+  method                PaymentMethod       @default(MANUAL)
+  recordStatus          PaymentRecordStatus @default(CONFIRMED)
+  saveMethodOnFile      Boolean             @default(false)
+  receiptCode           String?             @unique
+  note                  String?
+  stripePaymentIntentId String?             @unique
+  stripeStatus          String?
+  squarePaymentId       String?             @unique
+  /// Set for hosted checkout links — used when webhooks omit payment.reference_id.
+  squareOrderId         String?             @db.VarChar(64)
+  squareStatus          String?
+  settledAt             DateTime?
+  /// Durable Square receipt/owner-alert retry. Only verified settlements opt in.
+  settlementNotifyPending Boolean @default(false)
+  settlementNotifyNextAt DateTime?
+  settlementNotifyLeaseUntil DateTime?
+  settlementNotifiedAt DateTime?
+  settlementNotifyError String?
+  settlementNotifyAttempts Int @default(0)
+  /// Automated failed-payment recovery sequence state.
+  recoveryStage         Int                 @default(0)
+  /// FAILED for processor declines/errors; ABANDONED for checkouts that were opened but not completed.
+  recoveryReason        String              @default("FAILED") @db.VarChar(16)
+  recoveryNextAt        DateTime?
+  recoveryLastSentAt    DateTime?
+  recoveryResolvedAt    DateTime?
+  createdAt             DateTime            @default(now())
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([invoiceId])
+  @@index([stripePaymentIntentId])
+  @@index([squarePaymentId])
+  @@index([squareOrderId])
+  @@index([recordStatus, recoveryNextAt])
+  @@index([settlementNotifyPending, settlementNotifyNextAt])
+}
+
+model WorkOrder {
+  id             String            @id @default(cuid())
+  ownerId        String
+  tenantId       String
+  title          String
+  description    String
+  status         WorkOrderStatus   @default(OPEN)
+  priority       WorkOrderPriority @default(MEDIUM)
+  internalNote   String?
+  assignedVendor String?           @db.VarChar(200)
+  /// Workspace staff assignee (team member User). Contractors stay on assignedVendor.
+  assignedUserId String?
+  estimatedCost  Float?
+  dueDate        DateTime?
+  resolution     String?           @db.Text
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  owner        SalonOwner            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tenant       Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignedUser User?                 @relation("WorkOrderAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  messages     WorkOrderMessage[]
+  attachments  WorkOrderAttachment[]
+  threadMessages Message[]
+
+  @@index([ownerId, status, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([assignedUserId, status])
+}
+
+model WorkOrderAttachment {
+  id               String   @id @default(cuid())
+  workOrderId      String
+  mimeType         String
+  fileName         String
+  sizeBytes        Int
+  uploadedByUserId String?
+  createdAt        DateTime @default(now())
+
+  workOrder  WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  uploadedBy User?     @relation(fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([workOrderId, createdAt])
+}
+
+model WorkOrderMessage {
+  id           String   @id @default(cuid())
+  workOrderId  String
+  authorUserId String?
+  authorRole   UserRole
+  body         String   @db.Text
+  /// System timeline event (status changes, assignment). Never SMS/email to renter by itself.
+  isSystem     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  workOrder WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  author    User?     @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  @@index([workOrderId, createdAt])
+  @@index([authorUserId, createdAt])
+}
+
+model Referral {
+  id                   String         @id @default(cuid())
+  referrerOwnerId      String
+  referredOwnerId      String?        @unique
+  inviteCode           String
+  inviteeEmail         String         @default("")
+  status               ReferralStatus @default(ACTIVATED)
+  rewardMonths         Int            @default(0)
+  signupDiscountAmount Int            @default(10)
+  capApplied           Boolean        @default(false)
+  createdAt            DateTime       @default(now())
+  activatedAt          DateTime?
+
+  referrerOwner SalonOwner  @relation("ReferralSender", fields: [referrerOwnerId], references: [id], onDelete: Cascade)
+  referredOwner SalonOwner? @relation("ReferralRecipient", fields: [referredOwnerId], references: [id], onDelete: Cascade)
+
+  @@index([referrerOwnerId, activatedAt])
+  @@index([inviteeEmail, inviteCode])
+}
+
+model BillingRedemption {
+  id             String   @id @default(cuid())
+  ownerId        String
+  monthsRedeemed Int      @default(1)
+  amountApplied  Float
+  note           String?
+  createdAt      DateTime @default(now())
+
+  owner SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+}
+
+/// Cash NXRENT received for a salon owner plan (distinct from renter Invoice/Payment).
+model NxrentPlanPayment {
+  id                      String     @id @default(cuid())
+  ownerId                 String
+  owner                   SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  amountCents             Int
+  currency                String     @default("usd") @db.VarChar(8)
+  plan                    PlanTier
+  /// subscription_invoice | checkout_one_time
+  source                  String     @db.VarChar(32)
+  billingReason           String?    @db.VarChar(48)
+  stripeInvoiceId         String?    @unique @db.VarChar(128)
+  stripePaymentIntentId   String?    @db.VarChar(128)
+  /// Live Checkout session ids can exceed 64 chars (cs_live_…).
+  stripeCheckoutSessionId String?    @unique @db.VarChar(128)
+  stripeCustomerId        String?    @db.VarChar(128)
+  invoiceNumber           String?    @db.VarChar(64)
+  salonNameSnapshot       String?    @db.VarChar(200)
+  paidAt                  DateTime
+  staffNotifiedAt         DateTime?
+  /// Cumulative Stripe refunds against this plan charge (cents).
+  refundedCents           Int        @default(0)
+  lastRefundAt            DateTime?
+  lastStripeRefundId      String?    @db.VarChar(64)
+  createdAt               DateTime   @default(now())
+
+  @@index([paidAt])
+  @@index([ownerId, paidAt])
+}
+
+model SupportTicket {
+  id           String                @id @default(cuid())
+  /// Stable display id for email threading (e.g. 26-0002).
+  ticketNumber String?               @unique
+  tenantId     String?
+  ownerId      String?
+  publicName   String?
+  publicEmail  String?
+  publicPhone  String?
+  subject      String
+  body         String
+  status       SupportTicketStatus   @default(OPEN)
+  priority     SupportTicketPriority @default(MEDIUM)
+  category     SupportTicketCategory @default(OTHER)
+  /// Sales pipeline for public/outside contacts (owner/tenant tickets stay null).
+  salesLeadStage SupportSalesLeadStage?
+  salesLeadUpdatedAt DateTime?
+  adminNote    String?
+  /// Marketplace staff currently owning triage for this ticket.
+  assignedAdminUserId String?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  tenant      Tenant?                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  owner       SalonOwner?               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  assignedAdminUser User?               @relation("SupportTicketAssignee", fields: [assignedAdminUserId], references: [id], onDelete: SetNull)
+  replies     SupportTicketReply[]
+  attachments SupportTicketAttachment[]
+  salesMeetings SalesMeetingBooking[]
+  aiConversations AiSupportConversation[]
+
+  @@index([tenantId, createdAt])
+  @@index([ownerId, createdAt])
+  @@index([status, createdAt])
+  @@index([ticketNumber])
+  @@index([salesLeadStage, status, createdAt])
+  @@index([assignedAdminUserId, status, updatedAt])
+}
+
+/// Marketplace staff sales walkthrough bookings (Teams via Microsoft Graph).
+model SalesMeetingBooking {
+  id                String                     @id @default(cuid())
+  startAt           DateTime
+  endAt             DateTime
+  timezone          String                     @default("America/New_York") @db.VarChar(64)
+  guestName         String                     @db.VarChar(160)
+  guestEmail        String                     @db.VarChar(320)
+  guestPhone        String?                    @db.VarChar(40)
+  notes             String?                    @db.Text
+  status            SalesMeetingBookingStatus  @default(BOOKED)
+  source            SalesMeetingBookingSource  @default(PUBLIC)
+  teamsJoinUrl      String?                    @db.Text
+  teamsMeetingId    String?                    @db.VarChar(128)
+  supportTicketId   String?
+  growthLeadId      String?
+  createdByAdminId  String?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+
+  supportTicket SupportTicket? @relation(fields: [supportTicketId], references: [id], onDelete: SetNull)
+  growthLead    OwnerGrowthLead? @relation(fields: [growthLeadId], references: [id], onDelete: SetNull)
+  createdByAdmin User?         @relation(fields: [createdByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([startAt, status])
+  @@index([guestEmail, createdAt])
+  @@index([status, startAt])
+  @@index([supportTicketId])
+  @@index([growthLeadId])
+}
+
+model SupportTicketReply {
+  id           String   @id @default(cuid())
+  ticketId     String
+  authorUserId String?
+  authorRole   UserRole
+  body         String
+  /// Staff-only note; never emailed or shown to owners/renters/public leads.
+  isInternal   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  ticket      SupportTicket             @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author      User?                     @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  attachments SupportTicketAttachment[]
+
+  @@index([ticketId, createdAt])
+  @@index([authorUserId, createdAt])
+  @@index([ticketId, isInternal, createdAt])
+}
+
+model SupportTicketAttachment {
+  id        String   @id @default(cuid())
+  ticketId  String
+  replyId   String?
+  fileName  String
+  mimeType  String
+  sizeBytes Int
+  createdAt DateTime @default(now())
+
+  ticket SupportTicket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  reply  SupportTicketReply? @relation(fields: [replyId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+  @@index([replyId])
+}
+
+/// Marketplace AI support chat (linked to SupportTicket on escalate — not a parallel inbox).
+model AiSupportConversation {
+  id              String                       @id @default(cuid())
+  /// Anonymous browser key when no session user.
+  visitorKey      String?                      @db.VarChar(64)
+  sessionUserId   String?
+  ownerId         String?
+  status          AiSupportConversationStatus  @default(AI_ACTIVE)
+  supportTicketId String?
+  guidedTopic     String?                      @db.VarChar(80)
+  summary         String?                      @db.Text
+  tokenUsageIn    Int                          @default(0)
+  tokenUsageOut   Int                          @default(0)
+  estimatedCostCents Int                       @default(0)
+  /// Visitor thumbs feedback after AI replies (null = no response yet).
+  helpful         Boolean?
+  feedbackAt      DateTime?
+  /// Best-effort client IP / UA captured on first chat request (admin ops).
+  visitorIp       String?                      @db.VarChar(64)
+  userAgent       String?                      @db.VarChar(512)
+  visitorCountry  String?                      @db.VarChar(8)
+  pageUrl         String?                      @db.VarChar(500)
+  createdAt       DateTime                     @default(now())
+  updatedAt       DateTime                     @updatedAt
+
+  sessionUser   User?          @relation(fields: [sessionUserId], references: [id], onDelete: SetNull)
+  owner         SalonOwner?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  supportTicket SupportTicket? @relation(fields: [supportTicketId], references: [id], onDelete: SetNull)
+  messages      AiSupportMessage[]
+
+  @@index([status, updatedAt])
+  @@index([ownerId, updatedAt])
+  @@index([sessionUserId, updatedAt])
+  @@index([visitorKey, updatedAt])
+  @@index([supportTicketId])
+  @@index([visitorIp])
+}
+
+model AiSupportMessage {
+  id             String               @id @default(cuid())
+  conversationId String
+  role           AiSupportMessageRole
+  body           String               @db.Text
+  /// Tool names, citations, guided step ids — JSON string.
+  meta           String?              @db.Text
+  createdAt      DateTime             @default(now())
+
+  conversation AiSupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model AiKnowledgeArticle {
+  id        String              @id @default(cuid())
+  slug      String              @unique @db.VarChar(120)
+  category  AiKnowledgeCategory
+  title     String              @db.VarChar(240)
+  body      String              @db.Text
+  published Boolean             @default(true)
+  sortOrder Int                 @default(0)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  @@index([category, published, sortOrder])
+  @@index([published, updatedAt])
+}
+
+/// App-enforced daily OpenAI usage ledger for AI support.
+model AiUsageDaily {
+  id                 String   @id @default(cuid())
+  /// UTC calendar day YYYY-MM-DD
+  day                String   @unique @db.VarChar(10)
+  tokensIn           Int      @default(0)
+  tokensOut          Int      @default(0)
+  estimatedCostCents Int      @default(0)
+  requestCount       Int      @default(0)
+  updatedAt          DateTime @updatedAt
+
+  @@index([day])
+}
+
+model AppSetting {
+  id                      String   @id @default(cuid())
+  foundingMaxSpots        Int      @default(25)
+  foundingClaimedSpots    Int      @default(0)
+  foundingDiscountPercent Int      @default(50)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+/// Former owner emails kept after close/purge — Ops Registry + never founding 50% again.
+model FoundingOfferBlock {
+  id        String   @id @default(cuid())
+  /// Normalized lowercase email (survives SalonOwner delete)
+  email     String   @unique @db.VarChar(320)
+  ownerId   String?
+  salonName String?  @db.VarChar(255)
+  /// workspace_closed | inactive_cleanup | account_purged | …
+  reason    String   @default("workspace_closed") @db.VarChar(64)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+}
+
+/// Marketplace staff IP blocklist — blocks login and owner registration from these addresses.
+model BannedIp {
+  id               String    @id @default(cuid())
+  /// Normalized IP (IPv4 dotted or lowercase IPv6 without zone id)
+  ip               String    @unique @db.VarChar(64)
+  reason           String?   @db.VarChar(500)
+  /// Optional note shown only in admin tools
+  note             String?   @db.VarChar(500)
+  /// Owner / user that triggered the ban (informational)
+  sourceOwnerId    String?   @db.VarChar(80)
+  sourceUserId     String?   @db.VarChar(80)
+  sourceEmail      String?   @db.VarChar(320)
+  createdByUserId  String?   @db.VarChar(80)
+  createdByEmail   String    @db.VarChar(320)
+  expiresAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([createdAt])
+  @@index([expiresAt])
+}
+
+model WaitlistEntry {
+  id                         String                  @id @default(cuid())
+  ownerId                    String
+  name                       String
+  email                      String?
+  phone                      String?
+  /// Explicit SMS opt-in for vacancy follow-up texts (TCPA).
+  smsConsentAt               DateTime?
+  smsNotificationsEnabled    Boolean                  @default(false)
+  notes                      String?
+  suitePreference            String?
+  desiredStart               DateTime?
+  /// Durable acquisition attribution. Existing rows remain valid as DIRECT.
+  leadSource                 String                  @default("DIRECT") @db.VarChar(32)
+  leadSourceDetail           String?                 @db.VarChar(160)
+  leadSourceUrl              String?                 @db.VarChar(500)
+  utmSource                  String?                 @db.VarChar(100)
+  utmMedium                  String?                 @db.VarChar(100)
+  utmCampaign                String?                 @db.VarChar(160)
+  status                     WaitlistStatus          @default(WAITING)
+  /// Unified prospect-to-renter lifecycle. Stored as a string so new stages can be added
+  /// without destructive enum migrations; validated by the application API.
+  pipelineStage              String                  @default("NEW_LEAD") @db.VarChar(40)
+  pipelineStageChangedAt     DateTime                @default(now())
+  applicationStage           RenterApplicationStage?
+  applicationSubmittedAt     DateTime?
+  applicationReviewedAt      DateTime?
+  applicationDecidedAt       DateTime?
+  applicationBusinessName    String?                 @db.VarChar(180)
+  applicationSpecialty       String?                 @db.VarChar(120)
+  applicationExperienceYears Int?
+  applicationLicenseNumber   String?                 @db.VarChar(100)
+  applicationLicenseState    String?                 @db.VarChar(2)
+  applicationLocationId      String?
+  applicationSuiteId         String?
+  applicationMonthlyBudget   Float?
+  /// Durable application review checklist and internal decision context.
+  applicationChecklist       Json                    @default("{}")
+  applicationDecisionNotes   String?                 @db.Text
+  /// Answers to owner-defined applicationFormQuestions (questionId → value).
+  applicationAnswers         Json                    @default("{}")
+  /// Opaque public token for /apply/[token] complete-application flow.
+  applicationPublicToken     String?                 @unique @db.VarChar(64)
+  applicationPublicExpiresAt DateTime?
+  applicationInfoRequestedAt DateTime?
+  /// Field keys requested from the prospect (presets + custom question ids).
+  applicationInfoRequestedFields Json                @default("[]")
+  /// Document slots requested from the prospect (key/label/category); files land in OwnerDocument.
+  applicationInfoRequestedDocs Json                  @default("[]")
+  convertedTenantId          String?                 @unique
+  convertedAt                DateTime?
+  followUpAt                 DateTime?
+  followUpReminderSentAt     DateTime?
+  tourAt                     DateTime?
+  tourLocation               String?                 @db.VarChar(500)
+  tourInviteSentAt           DateTime?
+  tourReminderSentAt         DateTime?
+  /// SCHEDULED | COMPLETED | NO_SHOW | CANCELLED. Null preserves older scheduled rows.
+  tourStatus                 String?                 @db.VarChar(24)
+  tourCompletedAt            DateTime?
+  tourNoShowAt               DateTime?
+  tourRecoverySentAt         DateTime?
+  /// Vacancy match and automated follow-up state.
+  matchedSuiteId             String?
+  matchScore                 Int?
+  matchReasons               Json?
+  vacancyInviteSentAt        DateTime?
+  followUpSequenceStep       Int                     @default(0)
+  followUpSequenceStartedAt  DateTime?
+  followUpSequenceNextAt     DateTime?
+  followUpSequencePausedAt   DateTime?
+  /// Opaque public token used for self-service tour scheduling.
+  tourBookingToken           String?                 @unique @db.VarChar(64)
+  tourBookingExpiresAt       DateTime?
+  tourBookedByProspectAt     DateTime?
+  createdAt                  DateTime                @default(now())
+  updatedAt                  DateTime                @updatedAt
+
+  owner          SalonOwner      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerDocuments OwnerDocument[]
+
+  @@index([ownerId, status, createdAt])
+  @@index([ownerId, pipelineStage, pipelineStageChangedAt])
+  @@index([ownerId, applicationStage, applicationSubmittedAt])
+  @@index([ownerId, leadSource, createdAt])
+  @@index([ownerId, followUpAt, followUpReminderSentAt])
+  @@index([ownerId, matchedSuiteId, status])
+  @@index([followUpSequenceNextAt, followUpSequencePausedAt])
+  @@index([tourStatus, tourAt, tourRecoverySentAt])
+}
+
+model SystemConfig {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+/// Admin-only rolling backups (no FK - survives owner purge). Payload is JSON in LongText.
+model SalonOwnerSnapshot {
+  id          String   @id @default(cuid())
+  ownerId     String
+  ownerEmail  String   @db.VarChar(320)
+  salonName   String?  @db.VarChar(255)
+  createdAt   DateTime @default(now())
+  payload     String   @db.Text
+  /// sha256 of payload — skip creating a new row when unchanged
+  contentHash String?  @db.VarChar(64)
+
+  @@index([ownerId, createdAt])
+  @@index([createdAt])
+  @@index([ownerId, contentHash])
+}
+
+model OwnerGrowthLead {
+  id               String           @id @default(cuid())
+  businessName     String           @db.VarChar(200)
+  contactName      String?          @db.VarChar(160)
+  email            String?          @db.VarChar(320)
+  phone            String?          @db.VarChar(40)
+  website          String?          @db.VarChar(500)
+  city             String?          @db.VarChar(120)
+  state            String?          @db.VarChar(80)
+  workspaceType    String?          @db.VarChar(80)
+  estimatedUnits   Int?
+  source           String           @default("MANUAL") @db.VarChar(80)
+  stage            OwnerGrowthStage @default(NEW)
+  nextFollowUpAt   DateTime?
+  lastContactedAt  DateTime?
+  notes            String?          @db.Text
+  doNotContact     Boolean          @default(false)
+  convertedOwnerId String?
+  createdByUserId  String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  activities       OwnerGrowthActivity[]
+  salesMeetings    SalesMeetingBooking[]
+
+  @@index([stage, nextFollowUpAt])
+  @@index([email])
+  @@index([convertedOwnerId])
+  @@index([createdAt])
+}
+
+model OwnerGrowthActivity {
+  id              String                  @id @default(cuid())
+  leadId          String
+  lead            OwnerGrowthLead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type            OwnerGrowthActivityType
+  channel         String?                 @db.VarChar(32)
+  subject         String?                 @db.VarChar(300)
+  body            String?                 @db.Text
+  status          String?                 @db.VarChar(32)
+  createdByUserId String?
+  createdAt       DateTime                @default(now())
+
+  @@index([leadId, createdAt])
+}
+
+model EmailLog {
+  id               String      @id @default(cuid())
+  to               String
+  subject          String
+  type             String
+  status           String      @default("sent")
+  error            String?     @db.Text
+  createdAt        DateTime    @default(now())
+  /// When set, this send belongs to that salon workspace (for activity logs and filtering).
+  ownerId          String?
+  owner            SalonOwner? @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  /// Invoice tied to dunning / payment reminder emails (dedupe + activity).
+  relatedInvoiceId String?
+  /// Support ticket tied to outbound / threaded mail.
+  relatedTicketId  String?
+
+  @@index([ownerId, createdAt])
+  @@index([ownerId, type, relatedInvoiceId])
+  @@index([createdAt])
+  @@index([type])
+}
+
+model SmsLog {
+  id                String      @id @default(cuid())
+  to                String
+  type              String
+  status            String      @default("sent")
+  body              String?     @db.Text
+  providerMessageId String?     @db.VarChar(128)
+  providerStatus    String?     @db.VarChar(64)
+  error             String?     @db.Text
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @default(now()) @updatedAt
+  ownerId           String?
+  owner             SalonOwner? @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  relatedInvoiceId  String?
+  messages          Message[]
+
+  @@index([ownerId, createdAt])
+  @@index([ownerId, type, relatedInvoiceId])
+  @@index([createdAt])
+  @@index([providerMessageId])
+}
+
+model Notification {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ownerId String?
+  owner SalonOwner? @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  title String
+  body  String? @db.Text
+  href  String?
+
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([ownerId])
+  @@index([userId, readAt])
+}
+
+model NotificationPreference {
+  id        String   @id @default(cuid())
+  userId    String
+  eventType String   @db.VarChar(64)
+  email     Boolean  @default(true)
+  push      Boolean  @default(true)
+  inApp     Boolean  @default(true)
+  /// SMS is opt-in (default off) even when the event type supports it.
+  sms       Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventType])
+  @@index([userId])
+}
+
+/// Backing table used by `lib/rate-limit.ts` UPSERT limiter.
+/// Mapped so `prisma db push` doesn't try to drop it as an unknown table.
+model RateLimitBucket {
+  key     String   @id @db.Text
+  count   Int      @default(0)
+  resetAt DateTime @map("reset_at") @db.Timestamptz(6)
+
+  @@map("rate_limit_bucket")
+}
+
+/// Staff-saved Stripe dispute case tied to an owner workspace.
+model AdminOwnerDispute {
+  id              String   @id @default(cuid())
+  ownerId         String
+  owner           SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  disputeId       String?  @db.VarChar(80)
+  amount          String?  @db.VarChar(24)
+  reason          String?  @db.VarChar(80)
+  networkCode     String?  @db.VarChar(12)
+  evidenceDue     String?  @db.VarChar(40)
+  paidOn          String?  @db.VarChar(40)
+  cardLast4       String?  @db.VarChar(4)
+  /// Null while open; set when staff closes the case (won / lost / withdrawn).
+  closedAt        DateTime?
+  createdByUserId String?
+  createdBy       User?    @relation("AdminOwnerDisputeAuthor", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([ownerId, updatedAt])
+  @@index([ownerId, closedAt])
+  @@index([disputeId])
+}
+
+model AdminExpense {
+  id              String               @id @default(cuid())
+  category        AdminExpenseCategory
+  amount          Float
+  vendor          String?              @db.VarChar(180)
+  note            String?              @db.VarChar(1000)
+  incurredOn      DateTime             @db.Date
+  isTaxDeductible Boolean              @default(true)
+  createdByUserId String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  createdBy User? @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([incurredOn, category])
+  @@index([createdAt])
+}
+
+/// Owner-side business document hub (insurance, license, tax records, etc.)
+model OwnerDocument {
+  id      String     @id @default(cuid())
+  ownerId String
+  owner   SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  /// Null = workspace-wide; set to scope visibility for location managers.
+  locationId String?
+  location   Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  /// When set, this file was uploaded for a waitlist prospect (workspace Documents vault).
+  waitlistEntryId String?
+  waitlistEntry   WaitlistEntry? @relation(fields: [waitlistEntryId], references: [id], onDelete: SetNull)
+  /// Matches applicationInfoRequestedDocs[].key when fulfilling a specific request slot.
+  waitlistDocKey  String?        @db.VarChar(80)
+
+  /// Display title (e.g. "General Liability Insurance 2025")
+  title         String    @db.VarChar(200)
+  /// Category key: INSURANCE, LICENSE, TAX, CONTRACT, PERMIT, OTHER
+  category      String    @default("OTHER") @db.VarChar(60)
+  /// Optional memo / description
+  description   String?   @db.Text
+  /// Original upload filename
+  fileName      String    @db.VarChar(300)
+  fileSizeBytes Int?
+  /// MIME type (application/pdf, image/jpeg, etc.)
+  mimeType      String    @db.VarChar(100)
+  /// Optional expiry date (for licenses, insurance policies, etc.)
+  expiresAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, category])
+  @@index([ownerId, createdAt])
+  @@index([ownerId, expiresAt])
+  @@index([ownerId, locationId])
+  @@index([waitlistEntryId, waitlistDocKey])
+}
+
+/// Daily public salon page view rollups (listing performance).
+model SalonPublicPageDailyStat {
+  id        String     @id @default(cuid())
+  ownerId   String
+  owner     SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// "salon" for main public page, or a locationId for location pages.
+  pageKey   String     @db.VarChar(64)
+  day       DateTime   @db.Date
+  views     Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([ownerId, pageKey, day])
+  @@index([ownerId, day])
+}
+
+/// Owner workspace custom email template overrides for dunning / notification emails.
+model OwnerEmailTemplateConfig {
+  id      String     @id @default(cuid())
+  ownerId String     @unique
+  owner   SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  /// Pre-due reminder (sent before invoice due date)
+  dunningPreDueSubject String? @db.VarChar(300)
+  dunningPreDueBody    String? @db.Text
+
+  /// Overdue stage 1
+  dunningStage1Subject String? @db.VarChar(300)
+  dunningStage1Body    String? @db.Text
+
+  /// Overdue stage 2
+  dunningStage2Subject String? @db.VarChar(300)
+  dunningStage2Body    String? @db.Text
+
+  /// Overdue stage 3
+  dunningStage3Subject String? @db.VarChar(300)
+  dunningStage3Body    String? @db.Text
+
+  /// Welcome packet greeting email (sent when tenant portal is activated)
+  welcomeSubject String? @db.VarChar(300)
+  welcomeBody    String? @db.Text
+
+  /// Invoice issued notification email
+  invoiceSubject String? @db.VarChar(300)
+  invoiceBody    String? @db.Text
+
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+}
+
+// ─── Native Documents & E-Signatures (Agreement envelopes) ───────────────────
+
+enum AgreementDocumentStatus {
+  DRAFT
+  AWAITING
+  PARTIAL
+  COMPLETED
+  DECLINED
+  CANCELED
+  EXPIRED
+  ARCHIVED
+}
+
+enum AgreementRecipientStatus {
+  PENDING
+  VIEWED
+  CONSENTED
+  SIGNED
+  DECLINED
+}
+
+enum AgreementRecipientRole {
+  RENTER
+  OWNER
+  COUNTERSIGNER
+  WITNESS
+  OTHER
+}
+
+enum AgreementSignFieldType {
+  SIGNATURE
+  INITIALS
+  DATE
+  TEXT
+}
+
+enum AgreementAuditEventType {
+  CREATED
+  VERSIONED
+  SENT
+  INVITE_DELIVERED
+  VIEWED
+  CONSENT_ACCEPTED
+  SIGNED
+  DECLINED
+  COMPLETED
+  DOWNLOADED
+  CANCELED
+  REMINDER_SENT
+  ARCHIVED
+}
+
+/// Reusable agreement template (platform starter when ownerId is null).
+model AgreementTemplate {
+  id          String     @id @default(cuid())
+  ownerId     String?
+  owner       SalonOwner? @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// Platform catalog key when ownerId is null (e.g. SUITE_RENTAL).
+  platformKey String?    @db.VarChar(64)
+  name        String     @db.VarChar(200)
+  agreementType String   @db.VarChar(64)
+  description String?    @db.VarChar(500)
+  archivedAt  DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  versions    AgreementTemplateVersion[]
+  documents   AgreementDocument[]
+
+  /// Platform starters use a unique catalog key; owner customs leave this null.
+  @@unique([platformKey])
+  @@index([ownerId, updatedAt])
+  @@index([agreementType])
+}
+
+model AgreementTemplateVersion {
+  id              String            @id @default(cuid())
+  templateId      String
+  template        AgreementTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  version         Int
+  /// Sanitized HTML / TipTap JSON document body.
+  bodyHtml        String            @db.Text
+  bodyJson        Json?
+  mergeTags       Json              @default("[]")
+  requiredRoles   Json              @default("[\"RENTER\"]")
+  changelog       String?           @db.VarChar(300)
+  createdAt       DateTime          @default(now())
+
+  @@unique([templateId, version])
+  @@index([templateId, createdAt])
+}
+
+model AgreementDocument {
+  id                 String                  @id @default(cuid())
+  ownerId            String
+  owner              SalonOwner              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tenantId           String?
+  tenant             Tenant?                 @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  /// Optional link when this envelope is a Properties module lease agreement.
+  propertyLeaseId    String?
+  propertyLease      PropertyLease?          @relation(fields: [propertyLeaseId], references: [id], onDelete: SetNull)
+  locationId         String?
+  suiteId            String?
+  templateId         String?
+  template           AgreementTemplate?      @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  title              String                  @db.VarChar(240)
+  agreementType      String                  @db.VarChar(64)
+  status             AgreementDocumentStatus @default(DRAFT)
+  expiresAt          DateTime?
+  sentAt             DateTime?
+  completedAt        DateTime?
+  canceledAt         DateTime?
+  archivedAt         DateTime?
+  lastActivityAt     DateTime                @default(now())
+  /// Resolved merge variables frozen at send time.
+  issuedSnapshot     Json?
+  contentHash        String?                 @db.VarChar(64)
+  finalizedPdfPath   String?                 @db.VarChar(500)
+  certificatePdfPath String?                 @db.VarChar(500)
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  versions           AgreementDocumentVersion[]
+  recipients         AgreementRecipient[]
+  auditEvents        AgreementAuditEvent[]
+
+  @@index([ownerId, status, lastActivityAt])
+  @@index([ownerId, tenantId])
+  @@index([ownerId, propertyLeaseId])
+  @@index([ownerId, expiresAt])
+  @@index([status, expiresAt])
+}
+
+model AgreementDocumentVersion {
+  id          String            @id @default(cuid())
+  documentId  String
+  document    AgreementDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version     Int
+  bodyHtml    String            @db.Text
+  bodyJson    Json?
+  contentHash String?           @db.VarChar(64)
+  createdAt   DateTime          @default(now())
+  signFields  AgreementSignField[]
+
+  @@unique([documentId, version])
+  @@index([documentId, createdAt])
+}
+
+model AgreementRecipient {
+  id              String                   @id @default(cuid())
+  documentId      String
+  document        AgreementDocument        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  tenantId        String?
+  tenant          Tenant?                  @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  userId          String?
+  role            AgreementRecipientRole   @default(RENTER)
+  status          AgreementRecipientStatus @default(PENDING)
+  /// 1-based signing order; same order = parallel.
+  signOrder       Int                      @default(1)
+  name            String                   @db.VarChar(200)
+  email           String                   @db.VarChar(320)
+  signedAt        DateTime?
+  declinedAt      DateTime?
+  signedName      String?                  @db.VarChar(200)
+  /// draw | type | upload
+  signatureMethod String?                  @db.VarChar(16)
+  signatureData   String?                  @db.Text
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+  tokens          AgreementSignToken[]
+  consents        AgreementConsent[]
+
+  @@index([documentId, signOrder])
+  @@index([email, status])
+  @@index([tenantId])
+}
+
+model AgreementSignField {
+  id          String                   @id @default(cuid())
+  versionId   String
+  version     AgreementDocumentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  recipientRole AgreementRecipientRole @default(RENTER)
+  fieldType   AgreementSignFieldType   @default(SIGNATURE)
+  label       String?                  @db.VarChar(120)
+  required    Boolean                  @default(true)
+  /// Optional layout hint for builder/PDF (page, x, y, w, h).
+  layout      Json?
+  createdAt   DateTime                 @default(now())
+
+  @@index([versionId])
+}
+
+model AgreementSignToken {
+  id           String             @id @default(cuid())
+  recipientId  String
+  recipient    AgreementRecipient @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  /// SHA-256 hex of the raw token (raw token never stored).
+  tokenHash    String             @unique @db.VarChar(64)
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  lastUsedAt   DateTime?
+  createdAt    DateTime           @default(now())
+
+  @@index([recipientId, expiresAt])
+}
+
+model AgreementConsent {
+  id            String             @id @default(cuid())
+  recipientId   String
+  recipient     AgreementRecipient @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  disclosureKey String             @db.VarChar(64)
+  acceptedAt    DateTime           @default(now())
+  ipHash        String?            @db.VarChar(64)
+  userAgent     String?            @db.VarChar(500)
+
+  @@index([recipientId, acceptedAt])
+}
+
+model AgreementAuditEvent {
+  id          String                  @id @default(cuid())
+  documentId  String
+  document    AgreementDocument       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  eventType   AgreementAuditEventType
+  actorLabel  String?                 @db.VarChar(200)
+  actorUserId String?
+  recipientId String?
+  metadata    Json?
+  ipHash      String?                 @db.VarChar(64)
+  userAgent   String?                 @db.VarChar(500)
+  createdAt   DateTime                @default(now())
+
+  @@index([documentId, createdAt])
+  @@index([eventType, createdAt])
+}
+
+model AgreementSignatureUsage {
+  id        String     @id @default(cuid())
+  ownerId   String
+  owner     SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// UTC billing period key YYYY-MM
+  yearMonth String     @db.VarChar(7)
+  sentCount Int        @default(0)
+  updatedAt DateTime   @updatedAt
+
+  @@unique([ownerId, yearMonth])
+  @@index([ownerId])
+}
+
+/// Pause switch and overlap lease for one registered cron slug.
+model CronJobControl {
+  slug       String    @id @db.VarChar(64)
+  paused     Boolean   @default(false)
+  leaseToken String?   @db.VarChar(64)
+  leaseUntil DateTime?
+  updatedAt  DateTime  @updatedAt
+}
+
+/// Provider webhook delivery. Unique per provider event id so retries do not apply twice.
+model PaymentProviderEvent {
+  id          String    @id @default(cuid())
+  provider    String    @db.VarChar(16)
+  eventId     String    @db.VarChar(128)
+  eventType   String    @db.VarChar(80)
+  status      String    @db.VarChar(16)
+  error       String?   @db.Text
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  @@unique([provider, eventId])
+  @@index([receivedAt])
+}
+
+/// One execution of a registered cron job. Summaries stay numeric; no secrets or customer payloads.
+// Independent history: no cascade from workspace deletion; no credentials or content.
+model WorkspaceClosureRecord {
+  id                       String    @id @default(cuid())
+  ownerId                  String
+  activeOwnerId            String?   @unique
+  requestedBy              String?
+  workspaceName            String
+  ownerName                String?
+  ownerEmail               String?
+  previousPlan             String
+  previousSubscriptionId   String?
+  subscriptionStatus       String?
+  reason                   String
+  otherReason              String?
+  feedback                 String?   @db.Text
+  status                   String    @default("closure_pending")
+  outstandingBalances      Json?
+  billingVerifiedAt        DateTime?
+  closedAt                 DateTime?
+  reactivatedAt            DateTime?
+  reactivationSubscriptionId String?
+  retentionReviewAt        DateTime
+  feedbackExpiresAt        DateTime
+  profileExpiresAt         DateTime
+  legalHold                Boolean   @default(false)
+  attempts                 Int       @default(0)
+  lastError                String?
+  nextAttemptAt            DateTime  @default(now())
+  adminNotifiedAt          DateTime?
+  ownerNotifiedAt          DateTime?
+  mailAttempts             Int       @default(0)
+  mailError                String?
+  nextMailAt               DateTime  @default(now())
+  leaseToken               String?
+  leaseUntil               DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([ownerId, createdAt])
+  @@index([reason, createdAt])
+  @@index([closedAt])
+}
+
+model CronRun {
+  id         String    @id @default(cuid())
+  slug       String    @db.VarChar(64)
+  status     String    @db.VarChar(16)
+  trigger    String    @db.VarChar(16)
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  durationMs Int?
+  error      String?   @db.Text
+  summary    Json?
+  createdAt  DateTime  @default(now())
+
+  @@index([slug, startedAt])
+  @@index([status, startedAt])
+}
+
+// ─── Beauty Industry Ambassador Program ───────────────────────────────────────
+
+enum AmbassadorStatus {
+  APPLIED
+  UNDER_REVIEW
+  APPROVED
+  ACTIVE
+  SUSPENDED
+  REJECTED
+  CLOSED
+}
+
+enum AmbassadorTier {
+  STARTER
+  RISING
+  ELITE
+  LEGEND
+}
+
+/// ACH or paper check only — never PayPal / debit / crypto / wallets.
+enum AmbassadorPayoutMethodType {
+  ACH
+  CHECK
+}
+
+enum AmbassadorAchAccountType {
+  CHECKING
+  SAVINGS
+}
+
+enum AmbassadorAchVerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  FAILED
+}
+
+enum AmbassadorCommissionEntryKind {
+  EARNED
+  AVAILABLE
+  PAID
+  REVERSED
+  ADJUSTMENT
+}
+
+enum AmbassadorCommissionEntryStatus {
+  PENDING
+  AVAILABLE
+  PAID
+  REVERSED
+}
+
+enum AmbassadorPayoutStatus {
+  PENDING_ELIGIBILITY
+  ELIGIBLE
+  AWAITING_APPROVAL
+  APPROVED
+  PROCESSING
+  ACH_INITIATED
+  CHECK_ISSUED
+  CHECK_MAILED
+  PAID
+  FAILED
+  RETURNED
+  VOIDED
+  CANCELLED
+}
+
+enum AmbassadorTaxRegistrationType {
+  INDIVIDUAL
+  BUSINESS
+}
+
+enum AmbassadorTaxDocStatus {
+  MISSING
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum AmbassadorTaxDocumentKind {
+  W9
+  FORM_1099
+  ANNUAL_EARNINGS
+  OTHER
+}
+
+enum AmbassadorReferralStatus {
+  CLICKED
+  SIGNED_UP
+  ACTIVE_PAYING
+  CHURNED
+  DISQUALIFIED
+}
+
+model AmbassadorProfile {
+  id                    String                     @id @default(cuid())
+  userId                String                     @unique
+  user                  User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status                AmbassadorStatus           @default(APPLIED)
+  tier                  AmbassadorTier             @default(STARTER)
+  referralCode          String                     @unique @db.VarChar(32)
+  displayName           String?                    @db.VarChar(120)
+  phone                 String?                    @db.VarChar(32)
+  preferredPayoutMethod AmbassadorPayoutMethodType?
+  /// After payout details change, hold payouts until this time.
+  payoutSecurityHoldUntil DateTime?
+  approvedAt            DateTime?
+  activatedAt           DateTime?
+  suspendedAt           DateTime?
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
+
+  application   AmbassadorApplication?
+  referrals     AmbassadorReferral[]
+  ledger        AmbassadorCommissionLedger[]
+  payouts       AmbassadorPayout[]
+  achMethod     AmbassadorPayoutMethodAch?
+  checkMethod   AmbassadorPayoutMethodCheck?
+  taxProfile    AmbassadorTaxProfile?
+  taxDocuments  AmbassadorTaxDocument[]
+  supportTickets AmbassadorSupportTicket[]
+  auditLogs     AmbassadorAuditLog[]
+
+  @@index([status, createdAt])
+  @@index([tier])
+}
+
+model AmbassadorApplication {
+  id                      String            @id @default(cuid())
+  profileId               String            @unique
+  profile                 AmbassadorProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  fullName                String            @db.VarChar(160)
+  email                   String            @db.VarChar(320)
+  phone                   String?           @db.VarChar(32)
+  companyName             String?           @db.VarChar(160)
+  city                    String?           @db.VarChar(80)
+  state                   String?           @db.VarChar(40)
+  website                 String?           @db.VarChar(320)
+  socialHandles           String?           @db.Text
+  experience              String?           @db.Text
+  whyJoin                 String?           @db.Text
+  audienceSize            String?           @db.VarChar(80)
+  primaryChannel          String?           @db.VarChar(80)
+  hearAbout               String?           @db.VarChar(160)
+  preferredPayoutInterest String?           @db.VarChar(20)
+  termsAcceptedAt         DateTime?
+  privacyAcceptedAt       DateTime?
+  termsVersion            String?           @db.VarChar(40)
+  status                  AmbassadorStatus  @default(APPLIED)
+  reviewNote              String?           @db.VarChar(1000)
+  reviewedByEmail         String?           @db.VarChar(320)
+  reviewedAt              DateTime?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+
+  @@index([status, createdAt])
+  @@index([email])
+}
+
+model AmbassadorReferral {
+  id                String                   @id @default(cuid())
+  profileId         String
+  profile           AmbassadorProfile        @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  referralCode      String                   @db.VarChar(32)
+  referredOwnerId   String?                  @unique
+  referredOwner     SalonOwner?              @relation(fields: [referredOwnerId], references: [id], onDelete: SetNull)
+  referredEmail     String?                  @db.VarChar(320)
+  status            AmbassadorReferralStatus @default(CLICKED)
+  signedUpAt        DateTime?
+  firstPaidAt       DateTime?
+  churnedAt         DateTime?
+  paidMonthsCounted Int                      @default(0)
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  ledger AmbassadorCommissionLedger[]
+
+  @@index([profileId, status])
+  @@index([referralCode, createdAt])
+}
+
+model AmbassadorCommissionLedger {
+  id              String                         @id @default(cuid())
+  profileId       String
+  profile         AmbassadorProfile              @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  referralId      String?
+  referral        AmbassadorReferral?            @relation(fields: [referralId], references: [id], onDelete: SetNull)
+  kind            AmbassadorCommissionEntryKind
+  status          AmbassadorCommissionEntryStatus @default(PENDING)
+  /// Signed minor units (USD cents). Positive = credit to ambassador.
+  amountCents     Int
+  currency        String                         @default("usd") @db.VarChar(3)
+  commissionRateBps Int                          @default(2000)
+  sourceInvoiceId String?                        @db.VarChar(64)
+  sourcePeriodStart DateTime?
+  sourcePeriodEnd   DateTime?
+  availableAt     DateTime?
+  paidAt          DateTime?
+  payoutId        String?
+  payout          AmbassadorPayout?              @relation(fields: [payoutId], references: [id], onDelete: SetNull)
+  note            String?                        @db.VarChar(500)
+  /// Dedupe: same referral + invoice + kind should not double-post.
+  fingerprint     String                         @unique @db.VarChar(120)
+  createdAt       DateTime                       @default(now())
+
+  @@index([profileId, status, availableAt])
+  @@index([payoutId])
+  @@index([referralId, createdAt])
+}
+
+model AmbassadorPayoutMethodAch {
+  id                 String                         @id @default(cuid())
+  profileId          String                         @unique
+  profile            AmbassadorProfile              @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  accountKind        String                         @default("INDIVIDUAL") @db.VarChar(20)
+  legalHolderName    String                         @db.VarChar(160)
+  bankName           String                         @db.VarChar(120)
+  accountType        AmbassadorAchAccountType       @default(CHECKING)
+  /// Encrypted routing number (nxenc:v1:).
+  routingNumberEnc   String                         @db.Text
+  /// Encrypted account number (nxenc:v1:).
+  accountNumberEnc   String                         @db.Text
+  accountLast4       String                         @db.VarChar(4)
+  routingLast4       String                         @db.VarChar(4)
+  authorizationAcceptedAt DateTime
+  verificationStatus AmbassadorAchVerificationStatus @default(UNVERIFIED)
+  verifiedAt         DateTime?
+  createdAt          DateTime                       @default(now())
+  updatedAt          DateTime                       @updatedAt
+}
+
+model AmbassadorPayoutMethodCheck {
+  id               String            @id @default(cuid())
+  profileId        String            @unique
+  profile          AmbassadorProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  legalPayeeName   String            @db.VarChar(160)
+  businessName     String?           @db.VarChar(160)
+  addressLine1     String            @db.VarChar(160)
+  addressLine2     String?           @db.VarChar(160)
+  city             String            @db.VarChar(80)
+  state            String            @db.VarChar(40)
+  postalCode       String            @db.VarChar(20)
+  country          String            @default("US") @db.VarChar(2)
+  addressConfirmedAt DateTime
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model AmbassadorPayoutBatch {
+  id              String             @id @default(cuid())
+  label           String?            @db.VarChar(120)
+  methodFilter    AmbassadorPayoutMethodType?
+  createdByEmail  String             @db.VarChar(320)
+  createdAt       DateTime           @default(now())
+  payouts         AmbassadorPayout[]
+}
+
+model AmbassadorPayout {
+  id               String                     @id @default(cuid())
+  profileId        String
+  profile          AmbassadorProfile          @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  batchId          String?
+  batch            AmbassadorPayoutBatch?     @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  method           AmbassadorPayoutMethodType
+  status           AmbassadorPayoutStatus     @default(PENDING_ELIGIBILITY)
+  grossCents       Int
+  feeCents         Int                        @default(0)
+  netCents         Int
+  currency         String                     @default("usd") @db.VarChar(3)
+  idempotencyKey   String                     @unique @db.VarChar(120)
+  estimatedProcessAt DateTime?
+  approvedAt       DateTime?
+  approvedByEmail  String?                    @db.VarChar(320)
+  paidAt           DateTime?
+  failedReason     String?                    @db.VarChar(500)
+  reconcileNote    String?                    @db.Text
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  events     AmbassadorPayoutEvent[]
+  achTransfer AmbassadorAchTransfer?
+  checkPayment AmbassadorCheckPayment?
+  ledger     AmbassadorCommissionLedger[]
+
+  @@index([profileId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([batchId])
+  @@index([method, status])
+}
+
+model AmbassadorPayoutEvent {
+  id          String                  @id @default(cuid())
+  payoutId    String
+  payout      AmbassadorPayout        @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  fromStatus  AmbassadorPayoutStatus?
+  toStatus    AmbassadorPayoutStatus
+  actorEmail  String?                 @db.VarChar(320)
+  note        String?                 @db.VarChar(500)
+  createdAt   DateTime                @default(now())
+
+  @@index([payoutId, createdAt])
+}
+
+model AmbassadorAchTransfer {
+  id                String    @id @default(cuid())
+  payoutId          String    @unique
+  payout            AmbassadorPayout @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  transactionRef    String?   @db.VarChar(120)
+  initiatedAt       DateTime?
+  confirmedAt       DateTime?
+  documentationPath String?   @db.VarChar(500)
+  recordedByEmail   String?   @db.VarChar(320)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model AmbassadorCheckPayment {
+  id               String    @id @default(cuid())
+  payoutId         String    @unique
+  payout           AmbassadorPayout @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  checkNumber      String?   @db.VarChar(40)
+  payeeSnapshot    String    @db.VarChar(200)
+  addressSnapshot  String    @db.Text
+  issuedAt         DateTime?
+  mailedAt         DateTime?
+  trackingNumber   String?   @db.VarChar(80)
+  clearedAt        DateTime?
+  stoppedAt        DateTime?
+  voidedAt         DateTime?
+  replacedByCheckId String?
+  recordedByEmail  String?   @db.VarChar(320)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([checkNumber])
+  @@index([issuedAt])
+}
+
+model AmbassadorTaxProfile {
+  id                 String                       @id @default(cuid())
+  profileId          String                       @unique
+  profile            AmbassadorProfile            @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  registrationType   AmbassadorTaxRegistrationType @default(INDIVIDUAL)
+  legalName          String?                      @db.VarChar(160)
+  businessName       String?                      @db.VarChar(160)
+  /// Encrypted SSN/EIN (nxenc:v1:). Never return raw in ordinary APIs.
+  taxIdEnc           String?                      @db.Text
+  taxIdLast4         String?                      @db.VarChar(4)
+  w9Status           AmbassadorTaxDocStatus       @default(MISSING)
+  reviewedByEmail    String?                      @db.VarChar(320)
+  reviewedAt         DateTime?
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+}
+
+model AmbassadorTaxDocument {
+  id           String                   @id @default(cuid())
+  profileId    String
+  profile      AmbassadorProfile        @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  kind         AmbassadorTaxDocumentKind
+  storagePath  String                   @db.VarChar(500)
+  fileName     String                   @db.VarChar(200)
+  mimeType     String                   @db.VarChar(100)
+  status       AmbassadorTaxDocStatus   @default(SUBMITTED)
+  taxYear      Int?
+  uploadedAt   DateTime                 @default(now())
+  reviewedAt   DateTime?
+  reviewedByEmail String?               @db.VarChar(320)
+
+  @@index([profileId, kind, taxYear])
+}
+
+model AmbassadorResource {
+  id          String   @id @default(cuid())
+  title       String   @db.VarChar(160)
+  description String?  @db.Text
+  category    String   @default("GENERAL") @db.VarChar(40)
+  url         String   @db.VarChar(500)
+  sortOrder   Int      @default(0)
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([published, sortOrder])
+}
+
+model AmbassadorSupportTicket {
+  id          String            @id @default(cuid())
+  profileId   String
+  profile     AmbassadorProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  subject     String            @db.VarChar(200)
+  body        String            @db.Text
+  status      String            @default("OPEN") @db.VarChar(24)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([profileId, status, createdAt])
+}
+
+model AmbassadorAuditLog {
+  id          String             @id @default(cuid())
+  profileId   String?
+  profile     AmbassadorProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  actorEmail  String?            @db.VarChar(320)
+  action      String             @db.VarChar(80)
+  meta        Json?
+  createdAt   DateTime           @default(now())
+
+  @@index([profileId, createdAt])
+  @@index([action, createdAt])
+}
+
+/// ─── Properties module (multi-property / residential-commercial) ───────────
+
+enum ManagedPropertyType {
+  RESIDENTIAL
+  COMMERCIAL
+  MIXED_USE
+}
+
+enum ManagedPropertyStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum PropertyUnitType {
+  RESIDENTIAL
+  COMMERCIAL
+  OTHER
+}
+
+enum PropertyOccupancyStatus {
+  VACANT
+  OCCUPIED
+  NOTICE
+}
+
+enum PropertyLeaseStatus {
+  DRAFT
+  ACTIVE
+  ENDED
+  ARCHIVED
+}
+
+enum PropertyLedgerEntryType {
+  CHARGE
+  PAYMENT
+  ADJUSTMENT
+}
+
+enum PropertyNoticeStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PropertyNoticeEmailStatus {
+  QUEUED
+  PAUSED
+  SENDING
+  SENT
+  FAILED
+  DELIVERED
+  BOUNCED
+}
+
+enum PropertySenderVerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+}
+
+enum PropertyPortalConnectionStatus {
+  DISCONNECTED
+  PENDING
+  CONNECTED
+}
+
+enum PropertyApplicationFeeStatus {
+  DRAFT
+  REQUESTED
+  PAID
+  WAIVED
+  CANCELLED
+}
+
+enum PropertyTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum PropertyTicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum PropertyTicketCategory {
+  MAINTENANCE
+  LEASE
+  PAYMENT
+  NOISE
+  OTHER
+}
+
+/// Per-workspace portal / notice / integration settings for the Properties module.
+model PropertyPortalConfig {
+  id                     String                           @id @default(cuid())
+  ownerId                String                           @unique
+  owner                  SalonOwner                       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  portalDisplayName      String?                          @db.VarChar(200)
+  portalUrl              String?                          @db.VarChar(2048)
+  tenantSignInUrl        String?                          @db.VarChar(2048)
+  noticeSenderName       String?                          @db.VarChar(200)
+  noticeFromAddress      String?                          @db.VarChar(320)
+  noticeFromVerification PropertySenderVerificationStatus @default(UNVERIFIED)
+  noticeFromVerifiedAt   DateTime?
+  replyToAddress         String?                          @db.VarChar(320)
+  portalConnectionStatus PropertyPortalConnectionStatus   @default(DISCONNECTED)
+  portalConnectedAt      DateTime?
+  createdAt              DateTime                         @default(now())
+  updatedAt              DateTime                         @updatedAt
+}
+
+model ManagedProperty {
+  id           String                @id @default(cuid())
+  ownerId      String
+  owner        SalonOwner            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name         String                @db.VarChar(200)
+  addressLine1 String                @db.VarChar(200)
+  addressLine2 String?               @db.VarChar(200)
+  city         String                @db.VarChar(100)
+  state        String                @db.VarChar(40)
+  postalCode   String                @db.VarChar(20)
+  country      String                @default("US") @db.VarChar(2)
+  type         ManagedPropertyType   @default(RESIDENTIAL)
+  status       ManagedPropertyStatus @default(ACTIVE)
+  archivedAt   DateTime?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  units            PropertyUnit[]
+  leases           PropertyLease[]
+  applicationFees  PropertyApplicationFee[]
+  tickets          PropertyTicket[]
+
+  @@index([ownerId, status])
+  @@index([ownerId, name])
+}
+
+model PropertyUnit {
+  id              String                  @id @default(cuid())
+  ownerId         String
+  owner           SalonOwner              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  propertyId      String
+  property        ManagedProperty         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  name            String                  @db.VarChar(120)
+  type            PropertyUnitType        @default(RESIDENTIAL)
+  occupancyStatus PropertyOccupancyStatus @default(VACANT)
+  askingRentCents Int                     @default(0)
+  archivedAt      DateTime?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  leases          PropertyLease[]
+  applicationFees PropertyApplicationFee[]
+  tickets         PropertyTicket[]
+
+  @@index([ownerId, propertyId])
+  @@index([propertyId, archivedAt])
+}
+
+/// Manual application-fee requests (online checkout deferred). Staff can request, mark paid, or waive.
+model PropertyApplicationFee {
+  id              String                        @id @default(cuid())
+  ownerId         String
+  owner           SalonOwner                    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  propertyId      String
+  property        ManagedProperty               @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unitId          String?
+  unit            PropertyUnit?                 @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  applicantName   String                        @db.VarChar(200)
+  applicantEmail  String                        @db.VarChar(320)
+  amountCents     Int
+  status          PropertyApplicationFeeStatus  @default(REQUESTED)
+  note            String?                       @db.VarChar(500)
+  requestedAt     DateTime                      @default(now())
+  paidAt          DateTime?
+  waivedAt        DateTime?
+  cancelledAt     DateTime?
+  createdByUserId String?
+  createdAt       DateTime                      @default(now())
+  updatedAt       DateTime                      @updatedAt
+
+  @@index([ownerId, status, requestedAt])
+  @@index([propertyId, status])
+}
+
+model PropertyTenant {
+  id           String    @id @default(cuid())
+  ownerId      String
+  owner        SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  email        String    @db.VarChar(320)
+  name         String    @db.VarChar(200)
+  phone        String?   @db.VarChar(40)
+  passwordHash String?
+  archivedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  leaseParties PropertyLeaseTenant[]
+  invites      PropertyTenantInvite[]
+  sessions     PropertyTenantSession[]
+  noticeRecipients PropertyNoticeRecipient[]
+  tickets      PropertyTicket[]
+
+  @@unique([ownerId, email])
+  @@index([ownerId, archivedAt])
+}
+
+model PropertyLease {
+  id              String              @id @default(cuid())
+  ownerId         String
+  owner           SalonOwner          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  propertyId      String
+  property        ManagedProperty     @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  unitId          String
+  unit            PropertyUnit        @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  startDate       DateTime            @db.Date
+  endDate         DateTime?           @db.Date
+  agreedRentCents Int                 @default(0)
+  dueDay          Int                 @default(1)
+  status          PropertyLeaseStatus @default(DRAFT)
+  archivedAt      DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  tenants       PropertyLeaseTenant[]
+  ledgerEntries PropertyLedgerEntry[]
+  notices       PropertyNotice[]
+  agreements    AgreementDocument[]
+  tickets       PropertyTicket[]
+
+  @@index([ownerId, status])
+  @@index([ownerId, unitId])
+  @@index([propertyId, status])
+}
+
+model PropertyLeaseTenant {
+  id         String         @id @default(cuid())
+  leaseId    String
+  lease      PropertyLease  @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  tenantId   String
+  tenant     PropertyTenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  isPrimary  Boolean        @default(false)
+  createdAt  DateTime       @default(now())
+
+  @@unique([leaseId, tenantId])
+  @@index([tenantId])
+}
+
+model PropertyLedgerEntry {
+  id              String                  @id @default(cuid())
+  ownerId         String
+  owner           SalonOwner              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  leaseId         String
+  lease           PropertyLease           @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  type            PropertyLedgerEntryType
+  amountCents     Int
+  description     String                  @db.VarChar(500)
+  occurredAt      DateTime                @default(now())
+  createdByUserId String?
+  createdAt       DateTime                @default(now())
+
+  @@index([ownerId, leaseId, occurredAt])
+  @@index([leaseId, occurredAt])
+}
+
+model PropertyNotice {
+  id              String               @id @default(cuid())
+  ownerId         String
+  owner           SalonOwner           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  leaseId         String
+  lease           PropertyLease        @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  title           String               @db.VarChar(200)
+  body            String               @db.Text
+  status          PropertyNoticeStatus @default(DRAFT)
+  publishedAt     DateTime?
+  createdByUserId String?
+  archivedAt      DateTime?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  recipients PropertyNoticeRecipient[]
+  emails     PropertyNoticeEmail[]
+
+  @@index([ownerId, status, createdAt])
+  @@index([leaseId, status])
+}
+
+model PropertyNoticeRecipient {
+  id        String         @id @default(cuid())
+  noticeId  String
+  notice    PropertyNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  tenantId  String
+  tenant    PropertyTenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  email     String         @db.VarChar(320)
+  createdAt DateTime       @default(now())
+
+  emails PropertyNoticeEmail[]
+
+  @@unique([noticeId, tenantId])
+  @@index([tenantId])
+}
+
+model PropertyNoticeEmail {
+  id             String                    @id @default(cuid())
+  ownerId        String
+  owner          SalonOwner                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  noticeId       String
+  notice         PropertyNotice            @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  recipientId    String
+  recipient      PropertyNoticeRecipient   @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  toEmail        String                    @db.VarChar(320)
+  status         PropertyNoticeEmailStatus @default(QUEUED)
+  idempotencyKey String                    @unique @db.VarChar(120)
+  attempts       Int                       @default(0)
+  lastError      String?                   @db.VarChar(1000)
+  pausedAt       DateTime?
+  sentAt         DateTime?
+  deliveredAt    DateTime?
+  bouncedAt      DateTime?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([ownerId, status])
+  @@index([noticeId])
+}
+
+model PropertyApiKey {
+  id         String     @id @default(cuid())
+  ownerId    String
+  owner      SalonOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name       String     @db.VarChar(120)
+  keyPrefix  String     @db.VarChar(16)
+  secretHash String     @db.VarChar(128)
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@index([ownerId, revokedAt])
+  @@index([keyPrefix])
+}
+
+model PropertyTenantInvite {
+  id        String         @id @default(cuid())
+  ownerId   String
+  owner     SalonOwner     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tenantId  String
+  tenant    PropertyTenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  email     String         @db.VarChar(320)
+  tokenHash String         @unique @db.VarChar(128)
+  expiresAt DateTime
+  usedAt    DateTime?
+  revokedAt DateTime?
+  createdAt DateTime       @default(now())
+
+  @@index([ownerId, tenantId])
+  @@index([expiresAt])
+}
+
+model PropertyTenantSession {
+  id        String         @id @default(cuid())
+  ownerId   String
+  owner     SalonOwner     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tenantId  String
+  tenant    PropertyTenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tokenHash String         @unique @db.VarChar(128)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime       @default(now())
+  lastSeenAt DateTime?
+
+  @@index([ownerId, tenantId])
+  @@index([expiresAt])
+}
+
+/// Tenant-submitted maintenance / support requests for a Properties lease.
+model PropertyTicket {
+  id          String                  @id @default(cuid())
+  ownerId     String
+  owner       SalonOwner              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  propertyId  String
+  property    ManagedProperty         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unitId      String?
+  unit        PropertyUnit?           @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  leaseId     String
+  lease       PropertyLease           @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  tenantId    String
+  tenant      PropertyTenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  subject     String                  @db.VarChar(200)
+  body        String                  @db.Text
+  category    PropertyTicketCategory  @default(MAINTENANCE)
+  priority    PropertyTicketPriority  @default(NORMAL)
+  status      PropertyTicketStatus    @default(OPEN)
+  resolvedAt  DateTime?
+  closedAt    DateTime?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  replies     PropertyTicketReply[]
+  attachments PropertyTicketAttachment[]
+
+  @@index([ownerId, status, createdAt])
+  @@index([propertyId, status, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([leaseId, createdAt])
+}
+
+model PropertyTicketReply {
+  id           String         @id @default(cuid())
+  ticketId     String
+  ticket       PropertyTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  /// TENANT | OWNER
+  authorKind   String         @db.VarChar(16)
+  authorUserId String?
+  body         String         @db.Text
+  createdAt    DateTime       @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+/// Photos attached to a Properties ticket (tenant or owner upload).
+model PropertyTicketAttachment {
+  id          String         @id @default(cuid())
+  ticketId    String
+  ticket      PropertyTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  mimeType    String         @db.VarChar(64)
+  fileName    String         @db.VarChar(200)
+  sizeBytes   Int
+  /// TENANT | OWNER
+  uploadedBy  String         @db.VarChar(16)
+  createdAt   DateTime       @default(now())
+
+  @@index([ticketId, createdAt])
+}

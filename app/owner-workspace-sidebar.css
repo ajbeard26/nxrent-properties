@@ -1,0 +1,459 @@
+/* Portal workspace sidebar — clean rail for owner + renter (single-line nav, docked footer card) */
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar,
+.renter-portal-shell.saas-portal .portal-ws-sidebar {
+  padding: 14px 10px 12px;
+  background: var(--nx-surface, #ffffff);
+  border-right: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-brand-row,
+.renter-portal-shell.saas-portal .portal-ws-brand-row {
+  margin-bottom: 4px;
+  padding: 0 4px;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-brand-eyebrow,
+.renter-portal-shell.saas-portal .portal-ws-brand-eyebrow {
+  display: block;
+  margin-top: 2px;
+  max-width: 11.5rem;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nx-muted-light, #94a3b8);
+  line-height: 1.25;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-sidebar-label,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-sidebar-label {
+  display: none;
+}
+
+/* Nav stack */
+.owner-salon-shell.saas-portal .portal-ws-nav,
+.renter-portal-shell.saas-portal .portal-ws-nav {
+  gap: 0;
+  padding-bottom: 4px;
+  scrollbar-color: rgba(15, 23, 42, 0.12) transparent;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-nav-group,
+.renter-portal-shell.saas-portal .portal-ws-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-nav-account,
+.renter-portal-shell.saas-portal .portal-ws-nav-account {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--saas-line);
+}
+
+/* Flat icons — no boxed chrome */
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-icon,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-icon {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  color: var(--nx-muted, #64748b);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-link,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-link {
+  padding: 8px 10px;
+  min-height: 36px;
+  border-radius: 10px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  border: 1px solid transparent;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-text,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-text {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-link:focus-visible,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-link:focus-visible,
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-sublink:focus-visible,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-sublink:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--nx-surface, #fff), 0 0 0 4px rgba(37, 99, 235, 0.35);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-link:hover,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-link:hover {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--nx-ink, #0f172a);
+  border-color: rgba(15, 23, 42, 0.05);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-link:hover .standalone-nav-icon,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-link:hover .standalone-nav-icon {
+  color: #475569;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-link.is-active,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-link.is-active {
+  background: #ffffff;
+  color: var(--nx-ink, #0f172a);
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow:
+    inset 3px 0 0 var(--saas-accent, #2563eb),
+    0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-link.is-active .standalone-nav-icon,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-link.is-active .standalone-nav-icon {
+  color: var(--saas-accent, #2563eb);
+  background: transparent;
+  border: none;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-chevron,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-chevron {
+  border-top-color: var(--nx-muted-light, #94a3b8);
+  opacity: 0.85;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-parent-toggle.is-active .standalone-nav-chevron,
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-parent-toggle:hover .standalone-nav-chevron,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-parent-toggle.is-active .standalone-nav-chevron,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-parent-toggle:hover .standalone-nav-chevron {
+  border-top-color: var(--nx-muted, #64748b);
+}
+
+/* Nested dropdown — unified panel, no double active chrome on parent + child */
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-nested,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-nested {
+  gap: 0;
+  margin-bottom: 2px;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-nested.is-open .standalone-nav-parent-toggle,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-nested.is-open .standalone-nav-parent-toggle {
+  background: rgba(255, 255, 255, 0.55);
+  border-color: rgba(15, 23, 42, 0.06);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: none;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-nested.is-open .standalone-nav-parent-toggle.is-active,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-nested.is-open .standalone-nav-parent-toggle.is-active,
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-nested.is-open .standalone-nav-parent-toggle.has-active-child,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-nested.is-open .standalone-nav-parent-toggle.has-active-child {
+  box-shadow: none;
+  border-color: rgba(15, 23, 42, 0.06);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-parent-toggle.has-active-child .standalone-nav-text,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-parent-toggle.has-active-child .standalone-nav-text {
+  color: var(--nx-ink, #0f172a);
+  font-weight: 600;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-parent-toggle.is-expanded .standalone-nav-chevron,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-parent-toggle.is-expanded .standalone-nav-chevron {
+  border-top-color: var(--nx-muted, #64748b);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children {
+  margin: 0;
+  padding: 4px 6px 6px;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  background: rgba(255, 255, 255, 0.45);
+  gap: 1px;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink {
+  display: flex;
+  align-items: center;
+  padding: 7px 10px 7px 12px;
+  border-radius: 8px;
+  color: var(--nx-muted, #64748b);
+  border: 1px solid transparent;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink-label,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink-label {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink:hover,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink:hover {
+  color: var(--nx-ink, #0f172a);
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink.is-active,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink.is-active {
+  color: var(--nx-ink, #0f172a);
+  font-weight: 600;
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.06);
+  box-shadow: none;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink.is-active .standalone-nav-sublink-label,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink.is-active .standalone-nav-sublink-label {
+  font-weight: 600;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink.is-active::before,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink.is-active::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-right: 8px;
+  margin-left: -2px;
+  border-radius: 999px;
+  background: var(--saas-accent, #2563eb);
+  vertical-align: middle;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink-text,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .portal-ws-nav-children .standalone-nav-sublink-text {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* Footer cards (referral + help) */
+.owner-salon-shell.saas-portal .portal-ws-sidebar-footer,
+.renter-portal-shell.saas-portal .portal-ws-sidebar-footer {
+  padding-top: 10px;
+  margin-top: auto;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card,
+.renter-portal-shell.saas-portal .portal-ws-sidebar-card {
+  margin: 0 2px;
+  padding: 12px 12px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: linear-gradient(165deg, #ffffff 0%, #f8fafc 100%);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card--compact,
+.renter-portal-shell.saas-portal .portal-ws-sidebar-card--compact {
+  padding: 10px 12px 11px;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card--referral {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  color: inherit;
+  text-decoration: none;
+  background: #ffffff;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card--referral:hover {
+  border-color: rgba(37, 99, 235, 0.2);
+  background: #eff6ff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card-icon {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  border: 1px solid rgba(37, 99, 235, 0.14);
+  background: #dbeafe;
+  color: var(--saas-accent, #2563eb);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card-body {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card--referral .portal-ws-sidebar-card-arrow {
+  color: var(--nx-muted-light, #94a3b8);
+  font-size: 13px;
+  line-height: 1;
+  transition: color 160ms ease, transform 160ms ease;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card--referral:hover .portal-ws-sidebar-card-arrow {
+  color: var(--saas-accent, #2563eb);
+  transform: translateX(2px);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card--compact .portal-ws-sidebar-card-title,
+.renter-portal-shell.saas-portal .portal-ws-sidebar-card--compact .portal-ws-sidebar-card-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card--referral .portal-ws-sidebar-card-title {
+  display: block;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--nx-ink, #0f172a);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card--compact .portal-ws-sidebar-card-link,
+.renter-portal-shell.saas-portal .portal-ws-sidebar-card--compact .portal-ws-sidebar-card-link {
+  margin-top: 6px;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card-eyebrow,
+.renter-portal-shell.saas-portal .portal-ws-sidebar-card-eyebrow {
+  margin: 0;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nx-muted-light, #94a3b8);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card-title,
+.renter-portal-shell.saas-portal .portal-ws-sidebar-card-title {
+  margin: 5px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--nx-ink, #0f172a);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card-copy,
+.renter-portal-shell.saas-portal .portal-ws-sidebar-card-copy {
+  margin: 5px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--nx-muted, #64748b);
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card--referral .portal-ws-sidebar-card-copy {
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  color: var(--nx-muted, #64748b);
+  font-size: 10px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card-link,
+.renter-portal-shell.saas-portal .portal-ws-sidebar-card-link {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--saas-accent, #2563eb);
+  text-decoration: none;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar-card-link:hover,
+.renter-portal-shell.saas-portal .portal-ws-sidebar-card-link:hover {
+  color: var(--saas-accent-hover, #1d4ed8);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Collapsed rail */
+.owner-salon-shell.saas-portal .portal-ws-sidebar.is-collapsed,
+.renter-portal-shell.saas-portal .portal-ws-sidebar.is-collapsed {
+  padding: 14px 8px 12px;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar.is-collapsed .standalone-nav-link,
+.renter-portal-shell.saas-portal .portal-ws-sidebar.is-collapsed .standalone-nav-link {
+  justify-content: center;
+  padding: 10px 8px;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar.is-collapsed .standalone-nav-left,
+.renter-portal-shell.saas-portal .portal-ws-sidebar.is-collapsed .standalone-nav-left {
+  justify-content: center;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar.is-collapsed .standalone-nav-chevron,
+.renter-portal-shell.saas-portal .portal-ws-sidebar.is-collapsed .standalone-nav-chevron {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .owner-salon-shell.saas-portal .portal-ws-sidebar.is-mobile-open,
+  .renter-portal-shell.saas-portal .portal-ws-sidebar.is-mobile-open {
+    padding-top: max(14px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    width: min(288px, 88vw);
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (min-width: 1025px) {
+  .owner-salon-shell.saas-portal.standalone-shell,
+  .renter-portal-shell.saas-portal.standalone-shell {
+    grid-template-columns: 228px minmax(0, 1fr);
+  }
+
+  .owner-salon-shell.saas-portal.standalone-shell.is-collapsed,
+  .renter-portal-shell.saas-portal.standalone-shell.is-collapsed {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-ws-sidebar,
+  .saas-portal.standalone-shell.renter-portal-shell .portal-ws-sidebar {
+    width: 228px;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell.is-collapsed .portal-ws-sidebar,
+  .saas-portal.standalone-shell.renter-portal-shell.is-collapsed .portal-ws-sidebar {
+    width: 72px;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .standalone-main,
+  .saas-portal.standalone-shell.renter-portal-shell .standalone-main {
+    margin-left: 228px;
+    width: calc(100% - 228px);
+    max-width: calc(100% - 228px);
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell.is-collapsed .standalone-main,
+  .saas-portal.standalone-shell.renter-portal-shell.is-collapsed .standalone-main {
+    margin-left: 72px;
+    width: calc(100% - 72px);
+    max-width: calc(100% - 72px);
+  }
+}

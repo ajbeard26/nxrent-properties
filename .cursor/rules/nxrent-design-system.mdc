@@ -1,0 +1,36 @@
+---
+description: Permanent NXRENT UX/UI standards — reuse workspace hubs, tokens, and shared components on every UI change.
+alwaysApply: true
+---
+
+# NXRENT design system (permanent)
+
+Full reference: `docs/DESIGN_SYSTEM.md`. Do not invent a parallel theme.
+
+## Before UI work
+1. Inspect related pages and reuse existing hub chrome / panels / buttons.
+2. Prefer tokens in `app/globals.css` (`--nx-*`) and classes in `lib/workspace-ui.ts`.
+3. Surface CSS: `app/nx-workspace-surface.css` + `app/saas-portal.css` (portal). Do not add one-off design systems.
+
+## Canonical owner hub stack
+`ambient-stage` → `WORKSPACE_HUB_PAGE_CLASS` → `WorkspaceHubChromeShell` → `WorkspaceHubHeader` (+ optional `WorkspaceHubKpiBand`) → `WORKSPACE_PANEL_*` body.
+
+Accent is blue `#2563eb` (black / blue / gray). Soft canvas `#f8fafc`, white cards, 12px card / 10px control radius, subtle `0 1px 2px` shadows.
+
+## Must use
+- Panels: `WORKSPACE_PANEL_CLASS` / `_PAD` / `_OVERFLOW` / `_EMPTY` / `_DASHED`
+- Buttons: `WORKSPACE_HUB_BTN_*` (compact in tables/toolbars)
+- Inputs: `WORKSPACE_INPUT_CLASS`
+- Badges: `WORKSPACE_BADGE_*`
+- Empty / skeleton: `WorkspaceEmptyState`, `WORKSPACE_EMPTY_STATE_CLASS`, `WORKSPACE_SKELETON_CLASS`
+- Icons: Lucide; kickers: `text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400`
+
+## Do not
+- Hardcode random colors/radii when a token exists
+- Nested white cards inside an already-unified panel
+- Purple gradients, heavy multi-shadows, oversized pills as default chrome
+- Rewrite business logic, auth, Stripe/Square, or plan gates for visuals
+- Create duplicate buttons/panels/badges next to `workspace-ui` equivalents
+
+## Quality gate
+Match other polished hubs (Renters, Collections, Alerts). Responsive + accessible focus rings. Preserve permissions and entitlements. Fix loading / empty / error before done.

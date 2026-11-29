@@ -1,0 +1,310 @@
+/**
+ * Cross-surface responsive defaults — owner portal, renter portal, marketing.
+ * Loaded after saas-portal.css / nx-workspace-surface.css.
+ */
+
+/* Flex/grid children must be allowed to shrink below content width */
+.saas-portal.standalone-shell .standalone-main,
+.saas-portal.standalone-shell .workspace-canvas,
+.saas-portal.standalone-shell .standalone-content,
+.saas-portal .saas-portal-route-chrome,
+.saas-portal .ambient-stage,
+.saas-portal .owner-tenant-workspace,
+.saas-portal .nx-workspace-page-root,
+.saas-portal .nx-workspace-hub,
+.saas-portal .nx-workspace-hub-chrome,
+.saas-portal .tenants-full-workspace {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Images and embeds never force horizontal page scroll */
+.saas-portal img,
+.saas-portal video,
+.saas-portal iframe,
+.saas-portal svg,
+.nx-public-root img,
+.nx-public-root video,
+.nx-public-root iframe {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Long tokens (emails, IDs) wrap instead of blowing layout */
+.saas-portal .owner-tenant-workspace,
+.nx-public-root {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Hub toolbars: stack on narrow viewports */
+@media (max-width: 639px) {
+  .saas-portal .nx-workspace-hub__actions,
+  .saas-portal .tenants-page-header-actions,
+  .saas-portal .collections-hub-chrome .flex-wrap {
+    width: 100%;
+  }
+
+  .saas-portal .nx-workspace-hub__actions > *,
+  .saas-portal .tenants-page-header-actions .tenants-page-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .owner-salon-shell.saas-portal :is(input, select, textarea) {
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  .owner-salon-shell.saas-portal :is(.owner-panel-actions, .tenants-page-header-actions, .locations-roster-header-actions) {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .owner-salon-shell.saas-portal :is(.owner-panel-actions, .tenants-page-header-actions, .locations-roster-header-actions) > :is(a, button) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .owner-salon-shell.saas-portal :is(.owner-tab-list, .nx-workspace-tabs, .tenant-profile-tab-nav) {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .owner-salon-shell.saas-portal :is(.owner-tab-list, .nx-workspace-tabs, .tenant-profile-tab-nav)::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Tables inside panels: prefer horizontal scroll over page overflow */
+.saas-portal .nx-workspace-panel:has(> table),
+.saas-portal .owner-card:has(> table),
+.saas-portal .tenants-page-panel:has(> table) {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Modal / docked profile: avoid 100vw scrollbar gutter */
+@media (max-width: 1024px) {
+  .saas-portal .tenant-profile-modal,
+  .saas-portal .tenant-profile-modal--docked {
+    width: min(100%, 100vw);
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 720px) {
+  .owner-salon-shell.saas-portal .nx-table-scroll,
+  .owner-salon-shell.saas-portal .nx-workspace-table-scroll,
+  .owner-salon-shell.saas-portal .owner-table-scroll {
+    margin-right: -12px;
+    margin-left: -12px;
+    padding-right: 12px;
+    padding-left: 12px;
+    scroll-padding-inline: 12px;
+  }
+
+  .owner-salon-shell.saas-portal [data-mobile-sticky-actions="true"] {
+    position: sticky;
+    right: 0;
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    left: 0;
+    z-index: 30;
+  }
+}
+
+/* Full-page renter profile: contain horizontal overflow on all viewports */
+.saas-portal .tenant-profile-full-page,
+.saas-portal .tenant-profile-full-page-outer,
+.saas-portal .tenant-profile-full-page-inner,
+.saas-portal .tenant-profile-modal.tenant-profile-modal--refined.tenant-profile-modal--fullpage {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.saas-portal .tenant-profile-modal--refined .tenant-profile-shell,
+.saas-portal .tenant-profile-modal--refined .tenant-profile-panel,
+.saas-portal .tenant-profile-modal--refined .tenant-profile-tab-panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Tablet: utility bar actions scroll horizontally when crowded */
+@media (max-width: 1024px) {
+  .saas-portal.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-actions {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    flex-wrap: nowrap;
+    max-width: 100%;
+  }
+
+  .saas-portal.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-actions::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Tablet / mobile: natural document scroll (desktop pins rail + scrolls main only) */
+@media (max-width: 1024px) {
+  .saas-portal.standalone-shell.owner-salon-shell,
+  .saas-portal.standalone-shell.renter-portal-shell {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .standalone-main,
+  .saas-portal.standalone-shell.renter-portal-shell .standalone-main {
+    height: auto;
+    max-height: none;
+    min-height: 100dvh;
+    overflow-y: visible;
+  }
+
+  .saas-portal .saas-portal-route-chrome {
+    min-height: auto;
+    flex: 1 1 auto;
+  }
+}
+
+/* Keep marketing/auth shells shrink-safe; max-width lives in globals.css / nx-workspace-surface.css */
+.nx-public-shell {
+  min-width: 0;
+}
+
+/*
+ * Owner mobile web chrome.
+ * Later sheets (saas-portal 640/900/1024) were overriding the compact header:
+ * hamburger stayed visible, location switcher landed in a 40px column, and
+ * bell/avatar wrapped onto the page. This file loads last so these rules win.
+ */
+@media (max-width: 720px) {
+  .saas-portal.standalone-shell.owner-salon-shell .admin-utility-bar.portal-utility-bar.portal-utility-bar--centered {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand actions"
+      "search search";
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 8px;
+    width: 100%;
+    max-width: none;
+    margin: 0 0 8px;
+    padding: max(8px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px
+      max(16px, env(safe-area-inset-left, 0px));
+    overflow: visible;
+    border-radius: 0;
+    background: rgba(255, 255, 255, 0.97);
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 1px 8px rgb(15 23 42 / 6%);
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .admin-utility-left {
+    display: contents;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-mobile-menu-trigger {
+    display: none;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-mobile-brand {
+    grid-area: brand;
+    display: inline-flex;
+    min-width: 0;
+    min-height: 40px;
+    align-items: center;
+    gap: 9px;
+    color: #0f172a;
+    text-decoration: none;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .admin-utility-search-form {
+    grid-area: search;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    min-height: 42px;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .owner-location-switcher {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .owner-location-switcher__trigger {
+    display: flex;
+    width: 100%;
+    max-width: none;
+    min-height: 40px;
+    justify-content: flex-start;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .owner-location-switcher__copy {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .owner-location-switcher__salon {
+    display: none;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .owner-location-switcher__location {
+    font-size: 13px;
+    font-weight: 650;
+    color: #0f172a;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .owner-location-switcher__menu {
+    left: 0;
+    right: 0;
+    z-index: 90;
+    width: 100%;
+    max-width: none;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .admin-utility-actions {
+    grid-area: actions;
+    display: flex;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    flex-wrap: nowrap;
+    align-items: center;
+    align-self: center;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .portal-home-mobile-btn,
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .owner-inbox-toolbar-link,
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .portal-mobile-logout-btn,
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .admin-utility-icon-group,
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .admin-utility-live,
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .admin-utility-form,
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .portal-workspace-access-nav {
+    display: none;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .admin-notif-bell .notif-button,
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .admin-avatar-badge {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    flex: 0 0 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .saas-portal.standalone-shell.owner-salon-shell .portal-utility-bar .admin-avatar-meta {
+    display: none;
+  }
+}

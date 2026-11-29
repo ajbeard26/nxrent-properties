@@ -1,0 +1,174 @@
+/**
+ * Renter portal CSS entry — imported from app/layout.tsx after owner-portal.css.
+ * Prefer `.renter-workspace` for new rules; legacy `.owner-tenant-workspace--tenant-portal-page`
+ * and `.tenant-portal-page-root` remain supported.
+ */
+
+/* Payment history row dates */
+.tenant-portal-page-root .portal-payment-history-dates,
+.renter-workspace .portal-payment-history-dates {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #64748b;
+}
+
+.tenant-portal-page-root .portal-payment-history-date-line,
+.renter-workspace .portal-payment-history-date-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+
+.tenant-portal-page-root .portal-payment-history-date-label,
+.renter-workspace .portal-payment-history-date-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  min-width: 4.5rem;
+}
+
+.tenant-portal-page-root .portal-payment-history-date-value,
+.renter-workspace .portal-payment-history-date-value {
+  color: #334155;
+  font-weight: 500;
+}
+
+/* Shared repair-thread bubbles (owner maintenance + renter portal) */
+:is(
+  .owner-tenant-workspace--maintenance-page,
+  .tenant-portal-maintenance-page,
+  .renter-workspace
+) .owner-msg-bubble.is-owner {
+  background: rgba(37, 99, 235, 0.1);
+  border: 1px solid rgba(37, 99, 235, 0.18);
+}
+
+:is(
+  .owner-tenant-workspace--maintenance-page,
+  .tenant-portal-maintenance-page,
+  .renter-workspace
+) .owner-msg-bubble.is-tenant {
+  background: #f5f8fd;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+:is(
+  .owner-tenant-workspace--maintenance-page,
+  .tenant-portal-maintenance-page,
+  .renter-workspace
+) .owner-msg-sender {
+  color: rgba(15, 23, 42, 0.62);
+}
+
+:is(
+  .owner-tenant-workspace--maintenance-page,
+  .tenant-portal-maintenance-page,
+  .renter-workspace
+) .owner-msg-bubble.is-owner .owner-msg-sender {
+  color: #168a59;
+}
+
+:is(
+  .owner-tenant-workspace--maintenance-page,
+  .tenant-portal-maintenance-page,
+  .renter-workspace
+) .owner-msg-time {
+  color: rgba(15, 23, 42, 0.48);
+}
+
+:is(
+  .owner-tenant-workspace--maintenance-page,
+  .tenant-portal-maintenance-page,
+  .renter-workspace
+) .owner-msg-body {
+  color: #0f172a;
+}
+
+/* Renter portal — white bleed + square chrome */
+.saas-portal .owner-tenant-workspace--directory-bleed .tenants-full-workspace.tenant-portal-page-root,
+.saas-portal .renter-workspace .tenants-full-workspace.tenant-portal-page-root {
+  max-width: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .tenants-page-header,
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .tenant-portal-page-header {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 4px 0 0;
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .tenant-portal-inbox-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .dashboard-kpi-card,
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .owner-card {
+  border-radius: var(--nx-ws-radius-md, 14px) !important;
+  padding: 16px 18px;
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .dashboard-kpi-card:hover {
+  transform: none;
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .soft-button,
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .saas-btn {
+  border-radius: var(--nx-ws-radius-sm, 10px);
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .owner-input,
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) select.owner-input,
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) textarea.owner-input,
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .owner-textarea {
+  border-radius: var(--nx-ws-radius-sm, 10px);
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .owner-pill {
+  border-radius: 999px;
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .success-banner,
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .error-banner {
+  border-radius: var(--nx-ws-radius-md, 14px);
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .tenants-page-header-actions .tenants-page-btn {
+  border-radius: var(--nx-ws-radius-sm, 10px);
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .tenant-portal-page-root {
+  gap: 14px;
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .owner-main-grid {
+  gap: 14px;
+  padding-top: 14px;
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .owner-col {
+  gap: 12px;
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .owner-card-head {
+  margin-bottom: 12px;
+}
+
+.saas-portal :is(.owner-tenant-workspace--tenant-portal-page, .renter-workspace) .owner-empty {
+  font-size: 13px;
+  line-height: 1.45;
+}

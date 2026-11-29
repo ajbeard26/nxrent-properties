@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1080" viewBox="0 0 1400 1080">
+  <rect width="1400" height="1080" fill="#faf8f5"/>
+  <rect x="36" y="36" width="48" height="48" rx="12" fill="#0f766e"/>
+  <text x="60" y="68" text-anchor="middle" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700">NX</text>
+  <text x="98" y="68" fill="#18181b" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="700">NXRENT</text>
+  <text x="36" y="122" fill="#18181b" font-family="Arial, Helvetica, sans-serif" font-size="36" font-weight="700">SMS opt-in workflow</text>
+  <text x="36" y="154" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="16">Transactional texts only. No marketing.</text>
+
+  <rect x="36" y="184" width="312" height="128" rx="16" fill="#fff" stroke="#e7e5e4"/>
+  <circle cx="64" y="216" r="14" fill="#0f766e"/>
+  <text x="64" y="221" text-anchor="middle" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700">1</text>
+  <text x="88" y="222" fill="#18181b" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700">Add mobile number</text>
+  <text x="52" y="258" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="13">Renter profile in NXRENT</text>
+
+  <rect x="374" y="184" width="312" height="128" rx="16" fill="#fff" stroke="#e7e5e4"/>
+  <circle cx="402" y="216" r="14" fill="#0f766e"/>
+  <text x="402" y="221" text-anchor="middle" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700">2</text>
+  <text x="426" y="222" fill="#18181b" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700">Show CTIA disclosures</text>
+  <text x="390" y="254" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="13">Use case, rates, frequency,</text>
+  <text x="390" y="274" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="13">STOP, HELP, Privacy, Terms</text>
+
+  <rect x="712" y="184" width="312" height="128" rx="16" fill="#fff" stroke="#e7e5e4"/>
+  <circle cx="740" y="216" r="14" fill="#0f766e"/>
+  <text x="740" y="221" text-anchor="middle" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700">3</text>
+  <text x="764" y="222" fill="#18181b" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700">Send verification code</text>
+  <text x="728" y="254" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="13">6-digit text includes STOP, HELP,</text>
+  <text x="728" y="274" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="13">and message/data rates</text>
+
+  <rect x="1050" y="184" width="314" height="128" rx="16" fill="#fff" stroke="#e7e5e4"/>
+  <circle cx="1078" y="216" r="14" fill="#0f766e"/>
+  <text x="1078" y="221" text-anchor="middle" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700">4</text>
+  <text x="1102" y="222" fill="#18181b" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700">Check two boxes, save</text>
+  <text x="1066" y="254" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="13">SMS and Privacy stay off until</text>
+  <text x="1066" y="274" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="13">checked. Separate from email.</text>
+
+  <rect x="36" y="340" width="1328" height="580" rx="20" fill="#fff" stroke="#e7e5e4"/>
+  <text x="64" y="384" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="700" letter-spacing="1.4">CONSENT ON THE NXRENT RENTER PROFILE (UNCHECKED BY DEFAULT)</text>
+  <text x="64" y="420" fill="#57534e" font-family="Arial, Helvetica, sans-serif" font-size="15">You are subscribing to NXRENT for transactional texts for verification codes, rent reminders,</text>
+  <text x="64" y="442" fill="#57534e" font-family="Arial, Helvetica, sans-serif" font-size="15">payment confirmations, and two-way salon inbox messages on eligible plans. Reply STOP to opt out.</text>
+  <text x="64" y="464" fill="#57534e" font-family="Arial, Helvetica, sans-serif" font-size="15">Reply HELP for help. Standard message and data rates may apply. Message frequency varies.</text>
+  <text x="64" y="486" fill="#0f766e" font-family="Arial, Helvetica, sans-serif" font-size="15" text-decoration="underline">https://nxrent.com/privacy</text>
+  <text x="280" y="486" fill="#57534e" font-family="Arial, Helvetica, sans-serif" font-size="15">  |  </text>
+  <text x="314" y="486" fill="#0f766e" font-family="Arial, Helvetica, sans-serif" font-size="15" text-decoration="underline">https://nxrent.com/terms</text>
+
+  <rect x="64" y="516" width="1272" height="172" rx="14" fill="#fafaf9" stroke="#e7e5e4"/>
+  <rect x="84" y="540" width="18" height="18" rx="3" fill="#fff" stroke="#a8a29e"/>
+  <text x="116" y="554" fill="#292524" font-family="Arial, Helvetica, sans-serif" font-size="14">By checking this box, this renter consents to receive transactional text messages from NXRENT for</text>
+  <text x="116" y="576" fill="#292524" font-family="Arial, Helvetica, sans-serif" font-size="14">verification codes, rent reminders, payment confirmations, and two-way salon inbox messages on eligible</text>
+  <text x="116" y="598" fill="#292524" font-family="Arial, Helvetica, sans-serif" font-size="14">plans. Reply STOP to opt out. Reply HELP for help. Standard message and data rates may apply.</text>
+  <text x="116" y="620" fill="#292524" font-family="Arial, Helvetica, sans-serif" font-size="14">Message frequency varies. Privacy Policy | Terms of Service</text>
+  <text x="116" y="648" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="13">https://nxrent.com/privacy  |  https://nxrent.com/terms</text>
+
+  <rect x="64" y="708" width="1272" height="140" rx="14" fill="#fafaf9" stroke="#e7e5e4"/>
+  <rect x="84" y="732" width="18" height="18" rx="3" fill="#fff" stroke="#a8a29e"/>
+  <text x="116" y="746" fill="#292524" font-family="Arial, Helvetica, sans-serif" font-size="14">This renter acknowledges NXRENT's Privacy Policy. We will not share or sell mobile information</text>
+  <text x="116" y="768" fill="#292524" font-family="Arial, Helvetica, sans-serif" font-size="14">with third parties for promotional or marketing purposes.</text>
+  <text x="116" y="800" fill="#0f766e" font-family="Arial, Helvetica, sans-serif" font-size="14" text-decoration="underline">https://nxrent.com/privacy</text>
+
+  <text x="64" y="880" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="13">Digital opt-in in the NXRENT app. Recipients reply STOP, HELP, or START. Support: support@nxrent.com</text>
+
+  <text x="36" y="980" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="14">You are subscribing to NXRENT for transactional SMS. Reply STOP to opt out. Reply HELP for help.</text>
+  <text x="36" y="1004" fill="#78716c" font-family="Arial, Helvetica, sans-serif" font-size="14">Standard message and data rates may apply. Message frequency varies. nxrent.com/privacy | nxrent.com/terms</text>
+</svg>

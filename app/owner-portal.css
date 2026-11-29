@@ -1,0 +1,8 @@
+/**
+ * Owner workspace CSS entry — single import from app/layout.tsx.
+ * Shared shell/surfaces for owner + renter live here; renter-only rules go in renter-portal.css.
+ */
+@import "./saas-portal.css";
+@import "./owner-workspace-sidebar.css";
+@import "./nx-workspace-surface.css";
+@import "./nx-responsive.css";

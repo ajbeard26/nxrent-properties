@@ -1,0 +1,80 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# Prisma 7 generated client (regenerate with `npx prisma generate`)
+/generated
+
+/app/generated/prisma
+
+# Owner-uploaded renter documents (keep directory via .gitkeep)
+/storage/tenant-documents/*
+!/storage/tenant-documents/.gitkeep
+
+# Private API uploads (message attachments, etc.)
+/private-uploads/
+nxrent-app.zip
+
+# Ambassador W-9 / tax uploads (encrypted TIN lives in DB; files stay off git)
+/data/ambassador-tax/
+
+# Android / Capacitor — never commit APKs here (GitHub warns >50MB; ship via Play Console or GitHub Releases).
+/app-release/**/*.apk
+/app-release/**/*.aab
+/app-release/**/*mapping*.txt
+!/app-release/.gitkeep
+/releases/**/*.aab
+/releases/**/*mapping*.txt
+!/releases/.gitkeep
+
+# Claude Code local agent config (may contain env/credentials)
+.claude/
+
+# Local-only docs (may contain secrets, tax IDs, backup codes)
+/Internal Docs/
+
+# Dev temp logs
+.tmp-*.log
+
+.env
+.env.local
+

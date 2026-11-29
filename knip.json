@@ -1,0 +1,27 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "app/**/{page,layout,route,default,loading,error,not-found,template,middleware}.{ts,tsx}",
+    "proxy.ts",
+    "prisma/seed.ts",
+    "scripts/**/*.{ts,mjs,js}",
+    "lib/**/*.test.ts"
+  ],
+  "project": ["app/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}", "proxy.ts", "scripts/**/*.{ts,mjs,js}"],
+  "ignore": [
+    "mobile-native/**",
+    "generated/**",
+    "app-release/**",
+    "**/*.d.ts",
+    "prisma/migrations/**"
+  ],
+  "ignoreDependencies": [
+    "@tesseract.js-data/eng",
+    "@prisma/adapter-pg",
+    "@prisma/client",
+    "fill-range",
+    "pg",
+    "server-only",
+    "tailwindcss"
+  ]
+}

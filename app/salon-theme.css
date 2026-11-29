@@ -1,0 +1,943 @@
+/**
+ * Light gray / white theme for salon owner & renter portals.
+ * Loaded after globals.css; scopes to .standalone-shell:not(.admin-shell).
+ */
+
+.standalone-shell:not(.admin-shell) {
+  --salon-page: var(--nx-canvas, #f8fafc);
+  --salon-surface: var(--nx-surface, #ffffff);
+  --salon-muted: var(--nx-muted, #64748b);
+  --salon-heading: var(--nx-ink, #0f172a);
+  --salon-line: var(--nx-line, rgba(15, 23, 42, 0.08));
+  --salon-line-strong: var(--nx-line-strong, rgba(15, 23, 42, 0.14));
+  --salon-accent: var(--nx-accent, #2563eb);
+  --salon-accent-soft: var(--nx-accent-soft, rgba(37, 99, 235, 0.1));
+  --salon-success: #0d9488;
+  --salon-success-soft: rgba(13, 148, 136, 0.12);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-sidebar {
+  background: var(--salon-surface);
+  --logo-notch-fill: var(--salon-surface);
+  border-right: 1px solid var(--salon-line);
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.04);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-sidebar-toggle {
+  border: 1px solid var(--salon-line);
+  background: #f8fafc;
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-sidebar-toggle:hover {
+  border-color: var(--salon-line-strong);
+  background: #f1f5f9;
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-brand {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-brand-meta {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-sidebar-label {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .standalone-nav-section {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .standalone-nav-divider {
+  background: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-nav-link {
+  color: #475569;
+  border-color: transparent;
+}
+
+.standalone-shell:not(.admin-shell) .standalone-nav-icon {
+  background: #f8fafc;
+  border: 1px solid var(--salon-line);
+  color: #64748b;
+}
+
+.standalone-shell:not(.admin-shell) .standalone-nav-link:hover {
+  color: var(--salon-heading);
+  border-color: var(--salon-line);
+  background: #f8fafc;
+}
+
+.standalone-shell:not(.admin-shell) .standalone-nav-link.is-active {
+  color: var(--salon-heading);
+  border-color: transparent;
+  background: #f1f5f9;
+  box-shadow: inset 3px 0 0 0 var(--salon-accent);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-nav-link.is-active .standalone-nav-icon {
+  background: var(--salon-accent-soft);
+  border-color: rgba(51, 65, 85, 0.15);
+  color: var(--salon-accent);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-nav-badge {
+  border-color: var(--salon-line);
+  color: var(--salon-muted);
+  background: #f8fafc;
+}
+
+.standalone-shell:not(.admin-shell) .standalone-nav-subline {
+  color: var(--salon-muted, #64748b);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-nav-link.is-active .standalone-nav-subline {
+  color: #64748b;
+}
+
+.standalone-shell:not(.admin-shell) .standalone-sidebar-promo {
+  border: 1px solid var(--salon-line);
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-sidebar-promo-kicker {
+  color: var(--salon-accent);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-sidebar-promo-title,
+.standalone-shell:not(.admin-shell) .standalone-sidebar-promo-copy {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-sidebar-promo-copy {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-sidebar-promo-button {
+  border-color: var(--salon-line-strong);
+  background: var(--salon-surface);
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-sidebar-promo-button:hover {
+  background: #f8fafc;
+  border-color: var(--salon-accent);
+}
+
+.standalone-shell:not(.admin-shell) .workspace-canvas {
+  background: var(--salon-page);
+  padding: 28px 32px 48px;
+}
+
+@media (max-width: 900px) {
+  .standalone-shell:not(.admin-shell) .workspace-canvas {
+    padding: 26px 20px 40px;
+  }
+}
+
+@media (max-width: 640px) {
+  .standalone-shell:not(.admin-shell) .workspace-canvas {
+    padding: calc(22px + env(safe-area-inset-top, 0px)) 16px max(28px, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.standalone-shell:not(.admin-shell) .standalone-topbar {
+  border-bottom: 1px solid var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-topbar-context {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .standalone-topbar-title {
+  font-family: var(--font-sans), "DM Sans", system-ui, sans-serif;
+  color: var(--salon-heading);
+  font-weight: 700;
+}
+
+.standalone-shell:not(.admin-shell) .standalone-topbar-subtitle {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .standalone-topbar-has-tabs .owner-tabs-underline {
+  border-bottom-color: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .surface-card {
+  border-top-color: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .surface-card-title {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .surface-card-copy {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .metric-tile {
+  border-right-color: var(--salon-line);
+  background: var(--salon-surface);
+  border-radius: 14px;
+  padding: 20px 20px 18px;
+  margin-right: 12px;
+  border: 1px solid var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .metric-label {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .metric-value {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .metric-success .metric-value {
+  color: #0d9488;
+}
+
+.standalone-shell:not(.admin-shell) .metric-warning .metric-value {
+  color: #d97706;
+}
+
+.standalone-shell:not(.admin-shell) .metric-danger .metric-value {
+  color: #dc2626;
+}
+
+.standalone-shell:not(.admin-shell) .soft-pill {
+  background: #f8fafc;
+  border-color: var(--salon-line);
+  color: #475569;
+}
+
+.standalone-shell:not(.admin-shell) .soft-button {
+  background: var(--salon-surface);
+  border: 1px solid var(--salon-line-strong);
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .soft-button:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.standalone-shell:not(.admin-shell) .soft-button-primary {
+  background: var(--salon-heading);
+  color: #ffffff;
+  border-color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .soft-button-primary:hover {
+  background: #1e293b;
+  border-color: #1e293b;
+}
+
+/* Portal top bar (light) */
+.standalone-shell:not(.admin-shell) .admin-utility-bar.portal-utility-bar {
+  background: var(--salon-surface);
+  border-bottom: 1px solid var(--salon-line);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-actions {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-search-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0 12px;
+  background: #f8fafc;
+  border: 1px solid var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-search-icon {
+  position: relative;
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-search-icon::before,
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-search-icon::after {
+  content: "";
+  position: absolute;
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-search-icon::before {
+  inset: 0;
+  border: 2px solid #94a3b8;
+  border-radius: 999px;
+  box-sizing: border-box;
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-search-icon::after {
+  width: 7px;
+  height: 2px;
+  right: -3px;
+  bottom: 1px;
+  border-radius: 999px;
+  background: #94a3b8;
+  transform: rotate(45deg);
+  transform-origin: center;
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-search {
+  color: var(--salon-heading) !important;
+  caret-color: var(--salon-accent) !important;
+  -webkit-text-fill-color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-search::placeholder {
+  color: #94a3b8 !important;
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-search:-webkit-autofill,
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-search:-webkit-autofill:hover,
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-search:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--salon-heading) !important;
+  box-shadow: 0 0 0 40px #f8fafc inset !important;
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-icon-button {
+  background: #f8fafc;
+  border: 1px solid var(--salon-line);
+  color: #475569;
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-icon-button:hover {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-icon-button.is-active {
+  border-color: var(--salon-accent);
+  background: var(--salon-accent-soft);
+  color: var(--salon-accent);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-live {
+  background: #f8fafc;
+  border: 1px solid var(--salon-line);
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-text {
+  color: #475569;
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-dot {
+  background: var(--salon-success);
+  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.2);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-avatar-badge {
+  background: #f8fafc;
+  border: 1px solid var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar a.admin-avatar-badge:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-avatar-circle {
+  background: linear-gradient(145deg, #e2e8f0 0%, #cbd5e1 100%);
+  border: 1px solid var(--salon-line-strong);
+  box-shadow: none;
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-avatar-meta strong {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-avatar-meta small {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-form .soft-button {
+  background: var(--salon-surface);
+  border: 1px solid var(--salon-line-strong);
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-utility-form .soft-button:hover {
+  background: #f8fafc;
+  border-color: var(--salon-heading);
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-notif-bell .notif-button {
+  border: 1px solid var(--salon-line);
+  background: #f8fafc;
+  color: #475569;
+}
+
+.standalone-shell:not(.admin-shell) .portal-utility-bar .admin-notif-bell .notif-button:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: var(--salon-heading);
+}
+
+/* Owner / renter cards & content */
+.standalone-shell:not(.admin-shell) .owner-card {
+  background: var(--salon-surface);
+  border: 1px solid var(--salon-line);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.standalone-shell:not(.admin-shell) .owner-card-title,
+.standalone-shell:not(.admin-shell) .owner-row-name,
+.standalone-shell:not(.admin-shell) .owner-snapshot-name,
+.standalone-shell:not(.admin-shell) .owner-snapshot-value {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .owner-row-sub,
+.standalone-shell:not(.admin-shell) .owner-snapshot-label {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .owner-card-link {
+  color: var(--salon-accent);
+}
+
+.standalone-shell:not(.admin-shell) .owner-card-link:hover {
+  color: #1e293b;
+}
+
+.standalone-shell:not(.admin-shell) .owner-location-row,
+.standalone-shell:not(.admin-shell) .owner-renter-row,
+.standalone-shell:not(.admin-shell) .owner-invoice-row,
+.standalone-shell:not(.admin-shell) .owner-activity-row,
+.standalone-shell:not(.admin-shell) .tenant-directory-row {
+  border-top-color: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .owner-bar-track {
+  background: #e2e8f0;
+}
+
+.standalone-shell:not(.admin-shell) .owner-bar-fill {
+  background: var(--salon-success);
+}
+
+.standalone-shell:not(.admin-shell) .owner-bar-pct {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .owner-pill-ok {
+  background: var(--salon-success-soft);
+  color: #0f766e;
+}
+
+.standalone-shell:not(.admin-shell) .owner-pill-warn {
+  background: rgba(245, 158, 11, 0.12);
+  color: #b45309;
+}
+
+.standalone-shell:not(.admin-shell) .owner-pill-danger {
+  background: rgba(239, 68, 68, 0.1);
+  color: #b91c1c;
+}
+
+.standalone-shell:not(.admin-shell) .owner-pill-dim {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.standalone-shell:not(.admin-shell) .owner-empty {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .owner-tab {
+  background: var(--salon-surface);
+  border: 1px solid var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .owner-tab:hover {
+  background: #f8fafc;
+}
+
+.standalone-shell:not(.admin-shell) .owner-tab.is-active {
+  background: #f1f5f9;
+  border-color: var(--salon-accent);
+  box-shadow: inset 0 -2px 0 0 var(--salon-accent);
+}
+
+.standalone-shell:not(.admin-shell) .owner-snapshot-card {
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+  border-color: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .owner-activity-dot {
+  background: var(--salon-success);
+}
+
+.standalone-shell:not(.admin-shell) .owner-activity-date {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .hero-wash {
+  border-color: var(--salon-line);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+
+.standalone-shell:not(.admin-shell) .ambient-stage {
+  gap: 20px;
+}
+
+/* Tab underline variant */
+.standalone-shell:not(.admin-shell) .owner-tabs-underline .owner-tab {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+
+.standalone-shell:not(.admin-shell) .owner-tabs-underline .owner-tab:hover {
+  background: transparent;
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .owner-tabs-underline .owner-tab.is-active {
+  border-bottom-color: var(--salon-accent);
+  background: transparent;
+  box-shadow: none;
+}
+
+.standalone-shell:not(.admin-shell) .owner-tabs-underline .owner-tab-name {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .owner-tabs-underline .owner-tab-sub {
+  color: var(--salon-muted);
+}
+
+/* Forms inside owner shell */
+.standalone-shell:not(.admin-shell) input[type="text"],
+.standalone-shell:not(.admin-shell) input[type="email"],
+.standalone-shell:not(.admin-shell) input[type="password"],
+.standalone-shell:not(.admin-shell) input[type="number"],
+.standalone-shell:not(.admin-shell) input[type="date"],
+.standalone-shell:not(.admin-shell) input[type="search"],
+.standalone-shell:not(.admin-shell) select,
+.standalone-shell:not(.admin-shell) textarea {
+  border-color: var(--salon-line-strong) !important;
+  background: var(--salon-surface) !important;
+  color: var(--salon-heading) !important;
+}
+
+.standalone-shell:not(.admin-shell) input::placeholder,
+.standalone-shell:not(.admin-shell) textarea::placeholder {
+  color: #94a3b8;
+}
+
+/* Notification popover in light context */
+.standalone-shell:not(.admin-shell) .notif-button {
+  border: 1px solid var(--salon-line);
+  background: #f8fafc;
+  color: #475569;
+}
+
+.standalone-shell:not(.admin-shell) .notif-button:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.standalone-shell:not(.admin-shell) .notif-panel {
+  background: var(--salon-surface);
+  border: 1px solid var(--salon-line);
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.12);
+}
+
+/* Success / error banners */
+.standalone-shell:not(.admin-shell) .success-banner {
+  background: #ecfdf5;
+  border-color: rgba(13, 148, 136, 0.25);
+  color: #115e59;
+}
+
+.standalone-shell:not(.admin-shell) .error-banner {
+  background: #fef2f2;
+  border-color: rgba(220, 38, 38, 0.2);
+  color: #991b1b;
+}
+
+/* Renters & suites roster / suite map (rs-*) */
+.standalone-shell:not(.admin-shell) .rs-section-title {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .rs-section-sub {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .rs-section-sub a {
+  color: #0f766e;
+}
+
+.standalone-shell:not(.admin-shell) .rs-section-sub a:hover {
+  color: #115e59;
+}
+
+.standalone-shell:not(.admin-shell) .rs-roster-board,
+.standalone-shell:not(.admin-shell) .rs-add-card,
+.standalone-shell:not(.admin-shell) .rs-map-card {
+  background: var(--salon-surface);
+  border-color: var(--salon-line-strong);
+}
+
+.standalone-shell:not(.admin-shell) .rs-roster-toolbar {
+  border-bottom-color: var(--salon-line);
+  background: #f8fafc;
+}
+
+.standalone-shell:not(.admin-shell) .rs-roster-count {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .rs-roster-count-sub {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .rs-roster-search {
+  background: #f8fafc;
+  border-color: var(--salon-line-strong);
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .rs-roster-search:focus {
+  border-color: #94a3b8;
+  background: var(--salon-surface);
+}
+
+.standalone-shell:not(.admin-shell) .rs-roster-search::placeholder {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .rs-plan-bar {
+  background: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .rs-roster-header {
+  border-bottom-color: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .rs-roster-header-cell {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .rs-roster-row {
+  border-bottom-color: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .rs-roster-row:hover {
+  background: rgba(13, 148, 136, 0.06);
+}
+
+.standalone-shell:not(.admin-shell) .rs-avatar {
+  color: #0f766e;
+  background: rgba(13, 148, 136, 0.1);
+  border-color: rgba(13, 148, 136, 0.22);
+}
+
+.standalone-shell:not(.admin-shell) .rs-row-name {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .rs-row-contact,
+.standalone-shell:not(.admin-shell) .rs-row-location {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .rs-status-indicator {
+  color: #475569;
+}
+
+.standalone-shell:not(.admin-shell) .rs-row-status-sub {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .rs-status-dot.ok {
+  background: #0d9488;
+  box-shadow: 0 0 6px rgba(13, 148, 136, 0.45);
+}
+
+.standalone-shell:not(.admin-shell) .rs-row-rate-amount {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .rs-row-rate-cadence,
+.standalone-shell:not(.admin-shell) .rs-row-rate-lastpaid {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .rs-btn-edit {
+  border-color: var(--salon-line-strong);
+  color: #64748b;
+}
+
+.standalone-shell:not(.admin-shell) .rs-btn-edit:hover {
+  border-color: rgba(13, 148, 136, 0.45);
+  color: #0f766e;
+  background: rgba(13, 148, 136, 0.06);
+}
+
+.standalone-shell:not(.admin-shell) .rs-btn-del {
+  color: #cbd5e1;
+}
+
+.standalone-shell:not(.admin-shell) .rs-btn-del:hover {
+  border-color: rgba(220, 38, 38, 0.35);
+  color: #dc2626;
+  background: #fef2f2;
+}
+
+.standalone-shell:not(.admin-shell) .rs-empty-title {
+  color: #64748b;
+}
+
+.standalone-shell:not(.admin-shell) .rs-empty-sub {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .rs-add-card-head {
+  border-bottom-color: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .rs-add-card-title {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .rs-add-card-sub {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .rs-add-card-sub a {
+  color: #0f766e;
+}
+
+.standalone-shell:not(.admin-shell) .rs-add-card-sub a:hover {
+  color: #115e59;
+}
+
+.standalone-shell:not(.admin-shell) .rs-add-footer {
+  border-top-color: var(--salon-line);
+  background: #f8fafc;
+}
+
+.standalone-shell:not(.admin-shell) .rs-glance-label {
+  color: #64748b;
+}
+
+.standalone-shell:not(.admin-shell) .rs-glance-val {
+  color: #475569;
+}
+
+.standalone-shell:not(.admin-shell) .rs-glance-val.ok {
+  color: #0d9488;
+}
+
+.standalone-shell:not(.admin-shell) .rs-glance-val.warn {
+  color: #d97706;
+}
+
+.standalone-shell:not(.admin-shell) .rs-glance-sep {
+  color: var(--salon-line-strong);
+}
+
+.standalone-shell:not(.admin-shell) .rs-form-divider {
+  background: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .rs-location-block {
+  border-bottom-color: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .rs-location-name {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .rs-location-sub {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .rs-map-card-title {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .rs-map-card-meta,
+.standalone-shell:not(.admin-shell) .rs-map-card-desc {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .rs-suite-chip {
+  background: #f8fafc;
+  border-color: var(--salon-line);
+  color: #475569;
+}
+
+.standalone-shell:not(.admin-shell) .rs-suite-chip.occupied {
+  background: #fffbeb;
+  border-color: rgba(217, 119, 6, 0.35);
+  color: #1d4ed8;
+}
+
+.standalone-shell:not(.admin-shell) .rs-suite-chip-edit {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .rs-suite-chip-edit:hover {
+  color: #475569;
+}
+
+.standalone-shell:not(.admin-shell) .rs-suite-tenant-btn {
+  color: #b45309;
+  text-decoration-color: rgba(180, 83, 9, 0.35);
+}
+
+.standalone-shell:not(.admin-shell) .rs-suite-tenant-btn:hover {
+  color: #1d4ed8;
+  text-decoration-color: rgba(146, 64, 14, 0.55);
+}
+
+.standalone-shell:not(.admin-shell) .owner-roster-btn-ghost {
+  border-color: var(--salon-line-strong);
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .owner-roster-btn-ghost:hover {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.standalone-shell:not(.admin-shell) .owner-field-label {
+  color: #64748b;
+}
+
+.standalone-shell:not(.admin-shell) .owner-field-hint {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .owner-input {
+  background: #f8fafc;
+  border-color: var(--salon-line-strong);
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) select.owner-input {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) select.owner-input option {
+  background: #ffffff;
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .owner-input:focus {
+  border-color: #94a3b8;
+  background: var(--salon-surface);
+}
+
+.standalone-shell:not(.admin-shell) .owner-input::placeholder,
+.standalone-shell:not(.admin-shell) .owner-input::-webkit-input-placeholder,
+.standalone-shell:not(.admin-shell) .owner-input::-moz-placeholder {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .owner-input:-webkit-autofill,
+.standalone-shell:not(.admin-shell) .owner-input:-webkit-autofill:hover,
+.standalone-shell:not(.admin-shell) .owner-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--salon-heading) !important;
+  caret-color: #0d9488;
+  box-shadow: 0 0 0 40px #f8fafc inset !important;
+}
+
+.standalone-shell:not(.admin-shell) .owner-checkbox-row {
+  color: #475569;
+}
+
+.standalone-shell:not(.admin-shell) .owner-checkbox {
+  accent-color: #0d9488;
+}
+
+/* Tenant edit modal */
+.standalone-shell:not(.admin-shell) .owner-modal-backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.standalone-shell:not(.admin-shell) .owner-modal {
+  background: var(--salon-surface);
+  border-color: var(--salon-line-strong);
+  box-shadow: 0 40px 100px rgba(15, 23, 42, 0.18);
+}
+
+.standalone-shell:not(.admin-shell) .owner-modal-profile {
+  background: #f8fafc;
+  border-right-color: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .owner-modal-profile-avatar {
+  background: linear-gradient(140deg, rgba(13, 148, 136, 0.2) 0%, rgba(13, 148, 136, 0.06) 100%);
+  border-color: rgba(13, 148, 136, 0.35);
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .owner-modal-profile-name,
+.standalone-shell:not(.admin-shell) .owner-modal-stat-value {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .owner-modal-profile-sub,
+.standalone-shell:not(.admin-shell) .owner-modal-stat-sub {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .owner-modal-profile-divider {
+  background: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .owner-modal-stat-label,
+.standalone-shell:not(.admin-shell) .owner-modal-section-label {
+  color: #94a3b8;
+}
+
+.standalone-shell:not(.admin-shell) .owner-modal-form-header {
+  border-bottom-color: var(--salon-line);
+}
+
+.standalone-shell:not(.admin-shell) .owner-modal-form-title {
+  color: var(--salon-heading);
+}
+
+.standalone-shell:not(.admin-shell) .owner-modal-form-sub {
+  color: var(--salon-muted);
+}
+
+.standalone-shell:not(.admin-shell) .owner-modal-form-footer {
+  border-top-color: var(--salon-line);
+  background: #f8fafc;
+}
+
+@media (max-width: 680px) {
+  .standalone-shell:not(.admin-shell) .owner-modal-profile {
+    border-bottom-color: var(--salon-line);
+  }
+}
+
+@media (max-width: 640px) {
+  .standalone-shell:not(.admin-shell) .admin-utility-bar.portal-utility-bar {
+    margin: -22px -16px 20px;
+  }
+}

@@ -1,0 +1,2 @@
+ALTER TABLE "SalonOwner"
+ADD COLUMN "workspaceType" VARCHAR(40) NOT NULL DEFAULT 'SALON';
