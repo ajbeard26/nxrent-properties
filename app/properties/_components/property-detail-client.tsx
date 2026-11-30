@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Archive,
   ArrowLeft,
+  ChevronRight,
   DoorOpen,
   FileSignature,
   FileText,
   LifeBuoy,
+  Mail,
   Pencil,
+  Phone,
   Plus,
   Receipt,
   ScrollText,
@@ -148,15 +151,24 @@ type Property = {
   leases: Lease[];
 };
 
+type TenantLeaseLink = {
+  id: string;
+  status: string;
+  unitName: string;
+  isPrimary: boolean;
+};
+
 type TenantRow = {
   id: string;
   name: string;
   email: string;
   phone?: string | null;
+  createdAt?: string;
   canSignIn?: boolean;
   hasActiveSession?: boolean;
   accessStatus?: "ready" | "invite_pending" | "not_invited" | string;
   pendingInvite?: { id: string; expiresAt: string; createdAt: string } | null;
+  leases?: TenantLeaseLink[];
 };
 
 type PortalInfo = {
@@ -380,6 +392,174 @@ function unitSpecLine(u: Unit) {
   return parts.join(" · ");
 }
 
+/** Common unit amenities / inclusions — stored as comma-separated `whatsIncluded`. */
+const UNIT_AMENITY_PRESETS = [
+  "Heat",
+  "Water",
+  "Electric",
+  "Gas",
+  "Trash",
+  "Sewer",
+  "Internet",
+  "Cable TV",
+  "Laundry in unit",
+  "Laundry on-site",
+  "Dishwasher",
+  "Refrigerator",
+  "Stove / range",
+  "A/C",
+  "Parking",
+  "Garage",
+  "Storage",
+  "Yard",
+  "Balcony / patio",
+  "Pets allowed",
+  "Snow removal",
+  "Lawn care",
+] as const;
+
+function parseAmenities(raw: string | null | undefined): string[] {
+  if (!raw?.trim()) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[,;\n]+/)) {
+    const item = part.trim().replace(/\s+/g, " ");
+    if (!item) continue;
+    const key = item.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
+function serializeAmenities(items: string[]): string {
+  return items.map((s) => s.trim()).filter(Boolean).join(", ");
+}
+
+function toggleAmenity(current: string, label: string): string {
+  const items = parseAmenities(current);
+  const key = label.toLowerCase();
+  const next = items.some((i) => i.toLowerCase() === key)
+    ? items.filter((i) => i.toLowerCase() !== key)
+    : [...items, label];
+  return serializeAmenities(next);
+}
+
+function UnitAmenityChips({
+  value,
+  className = "",
+  empty = null,
+}: {
+  value: string | null | undefined;
+  className?: string;
+  empty?: ReactNode;
+}) {
+  const items = parseAmenities(value);
+  if (!items.length) return empty;
+  return (
+    <div className={`flex flex-wrap gap-1.5 ${className}`}>
+      {items.map((item) => (
+        <span
+          key={item.toLowerCase()}
+          className="inline-flex items-center rounded-full border border-slate-200/90 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600"
+        >
+          {item}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function UnitAmenitiesEditor({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const selected = parseAmenities(value);
+  const selectedKeys = new Set(selected.map((s) => s.toLowerCase()));
+  const customItems = selected.filter(
+    (item) =>
+      !UNIT_AMENITY_PRESETS.some((preset) => preset.toLowerCase() === item.toLowerCase()),
+  );
+  const [customDraft, setCustomDraft] = useState("");
+
+  function addCustom() {
+    const label = customDraft.trim().replace(/\s+/g, " ");
+    if (!label) return;
+    onChange(toggleAmenity(serializeAmenities(selected), label));
+    setCustomDraft("");
+  }
+
+  return (
+    <div className="sm:col-span-2 lg:col-span-3">
+      {fieldLabel("Amenities & what's included")}
+      <p className="mb-2 text-xs text-slate-500">
+        Tap to include utilities, appliances, parking, and other perks with the rent.
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {UNIT_AMENITY_PRESETS.map((preset) => {
+          const on = selectedKeys.has(preset.toLowerCase());
+          return (
+            <button
+              key={preset}
+              type="button"
+              aria-pressed={on}
+              className={`inline-flex h-8 items-center rounded-full border px-3 text-[12px] font-semibold transition ${
+                on
+                  ? "border-blue-300 bg-blue-50 text-blue-700 ring-1 ring-blue-100"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+              }`}
+              onClick={() => onChange(toggleAmenity(value, preset))}
+            >
+              {preset}
+            </button>
+          );
+        })}
+        {customItems.map((item) => (
+          <button
+            key={item.toLowerCase()}
+            type="button"
+            aria-pressed
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-blue-300 bg-blue-50 px-3 text-[12px] font-semibold text-blue-700 ring-1 ring-blue-100"
+            onClick={() => onChange(toggleAmenity(value, item))}
+            title="Remove"
+          >
+            {item}
+            <span aria-hidden>×</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <input
+          className={WORKSPACE_INPUT_CLASS}
+          placeholder="Add custom amenity…"
+          value={customDraft}
+          onChange={(e) => setCustomDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            addCustom();
+          }}
+        />
+        <button
+          type="button"
+          className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+          disabled={!customDraft.trim()}
+          onClick={addCustom}
+        >
+          Add
+        </button>
+      </div>
+      {selected.length ? (
+        <p className="mt-2 text-xs text-slate-500">{selected.length} included</p>
+      ) : null}
+    </div>
+  );
+}
+
 function unitFormFromUnit(u: Unit): UnitFormState {
   return {
     name: u.name,
@@ -516,15 +696,10 @@ function UnitDetailFields({
           />
         </label>
       ) : null}
-      <label className="block sm:col-span-2 lg:col-span-3">
-        {fieldLabel("What's included")}
-        <input
-          className={WORKSPACE_INPUT_CLASS}
-          placeholder="Heat, water, trash, 1 parking space…"
-          value={form.whatsIncluded}
-          onChange={(e) => onChange({ whatsIncluded: e.target.value })}
-        />
-      </label>
+      <UnitAmenitiesEditor
+        value={form.whatsIncluded}
+        onChange={(whatsIncluded) => onChange({ whatsIncluded })}
+      />
       <label className="block sm:col-span-2 lg:col-span-3">
         {fieldLabel("Details / notes")}
         <textarea
@@ -572,6 +747,9 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
   const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
   const [unitForm, setUnitForm] = useState<UnitFormState>(EMPTY_UNIT_FORM);
   const [unitEditForm, setUnitEditForm] = useState<UnitFormState>(EMPTY_UNIT_FORM);
+  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
+  const [tenantEditForm, setTenantEditForm] = useState({ name: "", phone: "" });
+  const [editingTenantProfile, setEditingTenantProfile] = useState(false);
   const [leaseForm, setLeaseForm] = useState({
     unitId: "",
     tenantIds: [] as string[],
@@ -683,6 +861,34 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
     () => tickets.find((t) => t.id === selectedTicketId) || null,
     [tickets, selectedTicketId],
   );
+  const selectedTenant = useMemo(
+    () => tenants.find((t) => t.id === selectedTenantId) || null,
+    [tenants, selectedTenantId],
+  );
+  const propertyLeaseIds = useMemo(
+    () => new Set(activeLeases.map((l) => l.id)),
+    [activeLeases],
+  );
+
+  function openTenantDetail(tenant: TenantRow) {
+    setSelectedTenantId(tenant.id);
+    setTenantEditForm({ name: tenant.name, phone: tenant.phone || "" });
+    setEditingTenantProfile(false);
+    setComposer(null);
+  }
+
+  function closeTenantDetail() {
+    setSelectedTenantId(null);
+    setEditingTenantProfile(false);
+  }
+
+  useEffect(() => {
+    if (!selectedTenantId) return;
+    if (!tenants.some((t) => t.id === selectedTenantId)) {
+      closeTenantDetail();
+    }
+  }, [tenants, selectedTenantId]);
+
   const ticketLeaseTenants = useMemo(() => {
     const lease = activeLeases.find((l) => l.id === ticketForm.leaseId);
     return lease?.tenants.map((t) => t.tenant) || [];
@@ -904,10 +1110,39 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
       } else if (action === "remove") {
         flash("Tenant removed.");
         setLastInvite(null);
+        if (selectedTenantId === tenant.id) closeTenantDetail();
       }
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to update tenant access");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveTenantProfile(tenantId: string) {
+    if (!tenantEditForm.name.trim()) {
+      setError("Tenant name is required.");
+      return;
+    }
+    setBusy(`tenant-${tenantId}-update`);
+    try {
+      const res = await fetch(`/api/properties/tenants/${tenantId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update",
+          name: tenantEditForm.name.trim(),
+          phone: tenantEditForm.phone.trim() || null,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Unable to save tenant");
+      flash("Tenant profile saved.");
+      setEditingTenantProfile(false);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to save tenant");
     } finally {
       setBusy(null);
     }
@@ -1335,6 +1570,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                     onClick={() => {
                       setTab(item.key);
                       setComposer(null);
+                      if (item.key !== "tenants") closeTenantDetail();
                     }}
                   >
                     <Icon className="nx-workspace-hub-section__icon" aria-hidden />
@@ -1467,12 +1703,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                                   {specs ? (
                                     <p className="mt-1.5 text-sm font-medium text-slate-700">{specs}</p>
                                   ) : null}
-                                  {u.whatsIncluded?.trim() ? (
-                                    <p className="mt-1 text-sm text-slate-600">
-                                      <span className="font-medium text-slate-500">Includes </span>
-                                      {u.whatsIncluded.trim()}
-                                    </p>
-                                  ) : null}
+                                  <UnitAmenityChips value={u.whatsIncluded} className="mt-2" />
                                   {u.description?.trim() ? (
                                     <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-slate-500">
                                       {u.description.trim()}
@@ -1616,7 +1847,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
               {/* Tenants */}
               {tab === "tenants" ? (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-slate-200 bg-slate-50/70 px-3 py-3">
                     <div className="min-w-0">
                       <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
                         Tenant portal
@@ -1626,23 +1857,24 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                           href={portal.tenantSignInUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="break-all font-medium text-blue-600 hover:text-blue-800"
+                          className="mt-0.5 block break-all text-sm font-medium text-blue-600 hover:text-blue-800"
                         >
                           {portal.tenantSignInUrl}
                         </a>
                       ) : (
-                        <p className="text-amber-700">
+                        <p className="mt-0.5 text-sm text-amber-700">
                           Set a tenant sign-in URL in Portal settings so invites become clickable links.
                         </p>
                       )}
                     </div>
                     <Link href="/properties/settings" className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}>
+                      <Settings2 className="h-3.5 w-3.5" aria-hidden />
                       Portal settings
                     </Link>
                   </div>
 
                   {lastInvite ? (
-                    <div className="rounded-[12px] border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-950">
+                    <div className="rounded-[12px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
                       <p className="font-semibold">Invite for {lastInvite.tenantName}</p>
                       <p className="mt-1 text-xs text-amber-800">
                         Expires {new Date(lastInvite.expiresAt).toLocaleString()}. Copy now — shown once.
@@ -1668,13 +1900,17 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                   ) : null}
 
                   {composer === "tenant" ? (
-                    <div className="rounded-[12px] border border-dashed border-slate-300 bg-slate-50/70 p-3">
-                      <p className="text-sm font-semibold text-slate-900">New tenant login</p>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-[12px] border border-dashed border-slate-300 bg-slate-50/70 p-4">
+                      <p className="text-sm font-semibold text-slate-900">New tenant</p>
+                      <p className="mt-0.5 text-sm text-slate-500">
+                        We’ll create their portal login and send an invite link.
+                      </p>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <label className="block">
                           {fieldLabel("Name")}
                           <input
                             className={WORKSPACE_INPUT_CLASS}
+                            placeholder="Full name"
                             value={tenantForm.name}
                             onChange={(e) => setTenantForm((p) => ({ ...p, name: e.target.value }))}
                           />
@@ -1684,8 +1920,19 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                           <input
                             className={WORKSPACE_INPUT_CLASS}
                             type="email"
+                            placeholder="tenant@email.com"
                             value={tenantForm.email}
                             onChange={(e) => setTenantForm((p) => ({ ...p, email: e.target.value }))}
+                          />
+                        </label>
+                        <label className="block">
+                          {fieldLabel("Phone (optional)")}
+                          <input
+                            className={WORKSPACE_INPUT_CLASS}
+                            type="tel"
+                            placeholder="(555) 555-5555"
+                            value={tenantForm.phone}
+                            onChange={(e) => setTenantForm((p) => ({ ...p, phone: e.target.value }))}
                           />
                         </label>
                       </div>
@@ -1725,66 +1972,346 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                       }
                     />
                   ) : (
-                    <ul className="divide-y divide-slate-100 overflow-hidden rounded-[12px] border border-slate-200">
-                      {tenants.map((t) => (
-                        <li key={t.id} className="bg-white px-4 py-3">
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-semibold text-slate-900">{t.name}</span>
-                                <span className={accessBadge(t.accessStatus)}>
-                                  {accessLabel(t.accessStatus)}
-                                </span>
+                    <div className="grid gap-3 lg:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)]">
+                      <ul
+                        className={`grid gap-2 ${selectedTenant ? "max-lg:hidden" : ""}`}
+                        role="listbox"
+                        aria-label="Tenants"
+                      >
+                        {tenants.map((t) => {
+                          const onThisBuilding = (t.leases || []).filter((l) =>
+                            propertyLeaseIds.has(l.id),
+                          );
+                          const leaseHint =
+                            onThisBuilding[0]?.unitName ||
+                            t.leases?.[0]?.unitName ||
+                            "Not on a lease yet";
+                          const selected = selectedTenantId === t.id;
+                          return (
+                            <li key={t.id}>
+                              <button
+                                type="button"
+                                role="option"
+                                aria-selected={selected}
+                                className={`flex w-full items-center gap-3 rounded-[12px] border bg-white px-3 py-3 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition ${
+                                  selected
+                                    ? "border-blue-300 ring-2 ring-blue-100"
+                                    : "border-slate-200 hover:border-slate-300 hover:bg-slate-50/80"
+                                }`}
+                                onClick={() => openTenantDetail(t)}
+                              >
+                                <div
+                                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ring-1 ${
+                                    t.accessStatus === "ready"
+                                      ? "bg-emerald-50 text-emerald-700 ring-emerald-100"
+                                      : t.accessStatus === "invite_pending"
+                                        ? "bg-amber-50 text-amber-800 ring-amber-100"
+                                        : "bg-slate-50 text-slate-500 ring-slate-200"
+                                  }`}
+                                  aria-hidden
+                                >
+                                  {initials(t.name)}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="truncate font-semibold text-slate-900">{t.name}</span>
+                                    <span className={accessBadge(t.accessStatus)}>
+                                      {accessLabel(t.accessStatus)}
+                                    </span>
+                                  </div>
+                                  <p className="mt-0.5 truncate text-sm text-slate-500">{t.email}</p>
+                                  {!selectedTenant ? (
+                                    <p className="mt-0.5 truncate text-xs text-slate-400">{leaseHint}</p>
+                                  ) : null}
+                                </div>
+                                <ChevronRight
+                                  className="h-4 w-4 shrink-0 text-slate-300"
+                                  aria-hidden
+                                />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+
+                      {selectedTenant ? (
+                        <section className="overflow-hidden rounded-[12px] border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                          <div className="border-b border-slate-100 px-4 py-3">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="flex min-w-0 items-start gap-3">
+                                <button
+                                  type="button"
+                                  className={`${WORKSPACE_HUB_BTN_GHOST_CLASS} lg:hidden`}
+                                  onClick={closeTenantDetail}
+                                >
+                                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                                  Back
+                                </button>
+                                <div
+                                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold ring-1 ${
+                                    selectedTenant.accessStatus === "ready"
+                                      ? "bg-emerald-50 text-emerald-700 ring-emerald-100"
+                                      : selectedTenant.accessStatus === "invite_pending"
+                                        ? "bg-amber-50 text-amber-800 ring-amber-100"
+                                        : "bg-slate-50 text-slate-500 ring-slate-200"
+                                  }`}
+                                  aria-hidden
+                                >
+                                  {initials(selectedTenant.name)}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <h3 className="text-lg font-semibold text-slate-900">
+                                      {selectedTenant.name}
+                                    </h3>
+                                    <span className={accessBadge(selectedTenant.accessStatus)}>
+                                      {accessLabel(selectedTenant.accessStatus)}
+                                    </span>
+                                    {selectedTenant.hasActiveSession ? (
+                                      <span className={WORKSPACE_BADGE_INFO_CLASS}>Signed in</span>
+                                    ) : null}
+                                  </div>
+                                  <p className="mt-0.5 text-sm text-slate-500">
+                                    Added{" "}
+                                    {selectedTenant.createdAt
+                                      ? formatLeaseDate(selectedTenant.createdAt.slice(0, 10)) ||
+                                        new Date(selectedTenant.createdAt).toLocaleDateString()
+                                      : "—"}
+                                  </p>
+                                </div>
                               </div>
-                              <p className="mt-1 text-sm text-slate-500">{t.email}</p>
+                              <button
+                                type="button"
+                                className={`${WORKSPACE_HUB_BTN_GHOST_CLASS} max-lg:hidden`}
+                                onClick={closeTenantDetail}
+                              >
+                                Close
+                              </button>
                             </div>
-                            <div className="flex flex-wrap gap-2">
+                          </div>
+
+                          <div className="space-y-4 p-4">
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              <div className="rounded-[10px] border border-slate-200/90 bg-slate-50/80 px-3 py-2.5">
+                                <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                                  Email
+                                </p>
+                                <p className="mt-1 flex items-center gap-1.5 break-all text-sm font-medium text-slate-900">
+                                  <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                                  {selectedTenant.email}
+                                </p>
+                              </div>
+                              <div className="rounded-[10px] border border-slate-200/90 bg-slate-50/80 px-3 py-2.5">
+                                <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                                  Phone
+                                </p>
+                                <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-900">
+                                  <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                                  {selectedTenant.phone?.trim() || "Not set"}
+                                </p>
+                              </div>
+                            </div>
+
+                            {editingTenantProfile ? (
+                              <div className="rounded-[12px] border border-dashed border-slate-300 bg-slate-50/70 p-3">
+                                <p className="text-sm font-semibold text-slate-900">Edit profile</p>
+                                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                  <label className="block">
+                                    {fieldLabel("Name")}
+                                    <input
+                                      className={WORKSPACE_INPUT_CLASS}
+                                      value={tenantEditForm.name}
+                                      onChange={(e) =>
+                                        setTenantEditForm((p) => ({ ...p, name: e.target.value }))
+                                      }
+                                    />
+                                  </label>
+                                  <label className="block">
+                                    {fieldLabel("Phone")}
+                                    <input
+                                      className={WORKSPACE_INPUT_CLASS}
+                                      type="tel"
+                                      value={tenantEditForm.phone}
+                                      onChange={(e) =>
+                                        setTenantEditForm((p) => ({ ...p, phone: e.target.value }))
+                                      }
+                                    />
+                                  </label>
+                                </div>
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                  <button
+                                    type="button"
+                                    className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
+                                    disabled={busy === `tenant-${selectedTenant.id}-update`}
+                                    onClick={() => void saveTenantProfile(selectedTenant.id)}
+                                  >
+                                    {busy === `tenant-${selectedTenant.id}-update`
+                                      ? "Saving…"
+                                      : "Save profile"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+                                    onClick={() => {
+                                      setEditingTenantProfile(false);
+                                      setTenantEditForm({
+                                        name: selectedTenant.name,
+                                        phone: selectedTenant.phone || "",
+                                      });
+                                    }}
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            ) : null}
+
+                            <div>
+                              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                                Leases
+                              </p>
+                              {(selectedTenant.leases || []).length === 0 ? (
+                                <p className="mt-1.5 text-sm text-slate-500">
+                                  Not attached to a lease yet.{" "}
+                                  <button
+                                    type="button"
+                                    className="font-medium text-blue-600 hover:text-blue-800"
+                                    onClick={() => {
+                                      setTab("leases");
+                                      openComposer("lease");
+                                      closeTenantDetail();
+                                    }}
+                                  >
+                                    Add a lease
+                                  </button>
+                                </p>
+                              ) : (
+                                <ul className="mt-2 space-y-2">
+                                  {(selectedTenant.leases || []).map((lease) => {
+                                    const onBuilding = propertyLeaseIds.has(lease.id);
+                                    return (
+                                      <li
+                                        key={lease.id}
+                                        className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-slate-200 px-3 py-2.5"
+                                      >
+                                        <div className="min-w-0">
+                                          <p className="text-sm font-semibold text-slate-900">
+                                            {lease.unitName}
+                                            {lease.isPrimary ? (
+                                              <span className="ml-1.5 text-xs font-medium text-slate-400">
+                                                Primary
+                                              </span>
+                                            ) : null}
+                                          </p>
+                                          <p className="text-xs text-slate-500">
+                                            {LEASE_STATUSES.find((s) => s.value === lease.status)?.label ||
+                                              lease.status}
+                                            {onBuilding ? " · This building" : ""}
+                                          </p>
+                                        </div>
+                                        {onBuilding ? (
+                                          <button
+                                            type="button"
+                                            className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+                                            onClick={() => {
+                                              setTab("leases");
+                                              closeTenantDetail();
+                                            }}
+                                          >
+                                            View lease
+                                          </button>
+                                        ) : null}
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              )}
+                            </div>
+
+                            {selectedTenant.pendingInvite ? (
+                              <div className="rounded-[10px] border border-amber-200 bg-amber-50/80 px-3 py-2.5 text-sm text-amber-950">
+                                Invite pending · expires{" "}
+                                {new Date(selectedTenant.pendingInvite.expiresAt).toLocaleString()}
+                              </div>
+                            ) : null}
+
+                            <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                              {!editingTenantProfile ? (
+                                <button
+                                  type="button"
+                                  className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+                                  onClick={() => {
+                                    setTenantEditForm({
+                                      name: selectedTenant.name,
+                                      phone: selectedTenant.phone || "",
+                                    });
+                                    setEditingTenantProfile(true);
+                                  }}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" aria-hidden />
+                                  Edit profile
+                                </button>
+                              ) : null}
                               <button
                                 type="button"
                                 className={
-                                  t.accessStatus === "ready"
+                                  selectedTenant.accessStatus === "ready"
                                     ? WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS
                                     : WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS
                                 }
-                                disabled={Boolean(busy?.startsWith(`tenant-${t.id}`))}
+                                disabled={Boolean(busy?.startsWith(`tenant-${selectedTenant.id}`))}
                                 onClick={() =>
                                   void tenantAction(
-                                    t,
-                                    t.accessStatus === "invite_pending" || t.accessStatus === "ready"
+                                    selectedTenant,
+                                    selectedTenant.accessStatus === "invite_pending" ||
+                                      selectedTenant.accessStatus === "ready"
                                       ? "resend_invite"
                                       : "invite",
                                   )
                                 }
                               >
-                                {t.accessStatus === "ready"
+                                {selectedTenant.accessStatus === "ready"
                                   ? "Reset invite"
-                                  : t.accessStatus === "invite_pending"
+                                  : selectedTenant.accessStatus === "invite_pending"
                                     ? "Resend invite"
                                     : "Send invite"}
                               </button>
-                              {t.accessStatus === "ready" ? (
+                              {selectedTenant.accessStatus === "ready" ? (
                                 <button
                                   type="button"
                                   className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
-                                  disabled={Boolean(busy?.startsWith(`tenant-${t.id}`))}
-                                  onClick={() => void tenantAction(t, "revoke_sessions")}
+                                  disabled={Boolean(busy?.startsWith(`tenant-${selectedTenant.id}`))}
+                                  onClick={() => void tenantAction(selectedTenant, "revoke_sessions")}
                                 >
-                                  Sign out
+                                  Sign out sessions
                                 </button>
                               ) : null}
                               <button
                                 type="button"
                                 className={WORKSPACE_HUB_BTN_DANGER_COMPACT_CLASS}
-                                disabled={Boolean(busy?.startsWith(`tenant-${t.id}`))}
-                                onClick={() => void tenantAction(t, "remove")}
+                                disabled={Boolean(busy?.startsWith(`tenant-${selectedTenant.id}`))}
+                                onClick={() => void tenantAction(selectedTenant, "remove")}
                               >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden />
                                 Remove
                               </button>
                             </div>
                           </div>
-                        </li>
-                      ))}
-                    </ul>
+                        </section>
+                      ) : (
+                        <div className="hidden items-center justify-center rounded-[12px] border border-dashed border-slate-200 bg-slate-50/50 px-6 py-16 text-center lg:flex">
+                          <div>
+                            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-white text-slate-400 ring-1 ring-slate-200">
+                              <Users className="h-5 w-5" strokeWidth={1.5} aria-hidden />
+                            </div>
+                            <p className="mt-3 text-sm font-semibold text-slate-800">Select a tenant</p>
+                            <p className="mt-1 max-w-xs text-sm text-slate-500">
+                              Click someone in the list to see contact info, leases, and portal access.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               ) : null}
@@ -2009,12 +2536,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                                   {specs ? (
                                     <p className="mt-1 text-sm font-medium text-slate-700">{specs}</p>
                                   ) : null}
-                                  {unit?.whatsIncluded?.trim() ? (
-                                    <p className="mt-1 text-sm text-slate-600">
-                                      <span className="font-medium text-slate-500">Includes </span>
-                                      {unit.whatsIncluded.trim()}
-                                    </p>
-                                  ) : null}
+                                  <UnitAmenityChips value={unit?.whatsIncluded} className="mt-2" />
                                   <div className="mt-2">
                                     <p className="text-sm font-medium text-slate-900">
                                       {names.length ? names.join(", ") : "No tenants attached"}
