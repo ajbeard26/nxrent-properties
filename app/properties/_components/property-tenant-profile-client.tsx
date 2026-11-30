@@ -5,25 +5,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
-  Building2,
   DoorOpen,
   FileSignature,
-  LifeBuoy,
   Mail,
   Pencil,
   Phone,
-  ScrollText,
-  Settings2,
   Trash2,
-  Users,
 } from "lucide-react";
 
 import { AppShell } from "@/app/_components/app-shell";
 import { WorkspaceHubHeader } from "@/app/_components/workspace-hub-header";
-import {
-  WorkspaceHubChromeShell,
-  WorkspaceHubKpiBand,
-} from "@/app/_components/workspace-hub-primitives";
+import { WorkspaceHubChromeShell } from "@/app/_components/workspace-hub-primitives";
 import { PROPERTIES_PORTAL_OWNER_NAV } from "@/lib/properties-owner-nav";
 import { formatPropertyMoney } from "@/lib/properties-money";
 import {
@@ -45,13 +37,6 @@ import {
   WORKSPACE_PANEL_PAD_CLASS,
   WORKSPACE_SKELETON_CLASS,
 } from "@/lib/workspace-ui";
-
-type PortalInfo = {
-  portalDisplayName: string | null;
-  portalUrl: string | null;
-  tenantSignInUrl: string | null;
-  portalConnectionStatus: string;
-};
 
 type TenantLease = {
   id: string;
@@ -169,6 +154,14 @@ function trimNum(n: number) {
   return Number.isInteger(n) ? String(n) : String(n);
 }
 
+function formatFloorLabel(raw: string | null | undefined) {
+  const label = raw?.trim();
+  if (!label) return null;
+  if (/^(floor|fl\.?|suite|ste\.?|unit)\b/i.test(label)) return label;
+  if (/^\d+[A-Za-z]?$/.test(label)) return `Floor ${label}`;
+  return label;
+}
+
 function unitSpecLine(unit: TenantLease["unit"]) {
   const parts: string[] = [];
   if (unit.squareFeet != null && unit.squareFeet > 0) {
@@ -178,7 +171,8 @@ function unitSpecLine(unit: TenantLease["unit"]) {
     parts.push(unit.bedrooms === 0 ? "Studio" : `${trimNum(unit.bedrooms)} bed`);
   }
   if (unit.bathrooms != null) parts.push(`${trimNum(unit.bathrooms)} bath`);
-  if (unit.floorLabel?.trim()) parts.push(unit.floorLabel.trim());
+  const floor = formatFloorLabel(unit.floorLabel);
+  if (floor) parts.push(floor);
   return parts.join(" · ");
 }
 
@@ -203,7 +197,6 @@ export function PropertyTenantProfileClient({ tenantId }: { tenantId: string }) 
   const fromPropertyId = searchParams.get("from")?.trim() || "";
 
   const [tenant, setTenant] = useState<TenantProfile | null>(null);
-  const [portal, setPortal] = useState<PortalInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -235,7 +228,6 @@ export function PropertyTenantProfileClient({ tenantId }: { tenantId: string }) 
         return;
       }
       setTenant(json.tenant);
-      setPortal(json.portal || null);
       setForm({
         name: json.tenant?.name || "",
         phone: json.tenant?.phone || "",
@@ -249,16 +241,13 @@ export function PropertyTenantProfileClient({ tenantId }: { tenantId: string }) 
     void load();
   }, [load]);
 
-  const activeLeases = useMemo(
-    () => (tenant?.leases || []).filter((l) => l.status === "ACTIVE"),
-    [tenant],
-  );
-  const openTickets = useMemo(
-    () =>
-      (tenant?.tickets || []).filter((t) => t.status === "OPEN" || t.status === "IN_PROGRESS")
-        .length,
-    [tenant],
-  );
+  const headerSubtitle = useMemo(() => {
+    if (!tenant) return "Contact, leases, and portal access";
+    const bits = [tenant.email];
+    if (tenant.phone?.trim()) bits.push(tenant.phone.trim());
+    bits.push(`Added ${formatDate(tenant.createdAt)}`);
+    return bits.join(" · ");
+  }, [tenant]);
 
   function flash(msg: string) {
     setMessage(msg);
@@ -363,20 +352,12 @@ export function PropertyTenantProfileClient({ tenantId }: { tenantId: string }) 
             <WorkspaceHubHeader
               kicker="Tenant profile"
               title={tenant?.name || (loading ? "Loading…" : "Tenant")}
-              subtitle={
-                tenant
-                  ? `${tenant.email}${tenant.phone?.trim() ? ` · ${tenant.phone}` : ""}`
-                  : "Contact, leases, amenities, and portal access"
-              }
+              subtitle={headerSubtitle}
               actions={
                 <div className="flex flex-wrap gap-2">
                   <Link href={backHref} className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}>
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
                     {fromPropertyId ? "Back to building" : "Portfolio"}
-                  </Link>
-                  <Link href="/properties/settings" className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}>
-                    <Settings2 className="h-3.5 w-3.5" aria-hidden />
-                    Portal
                   </Link>
                   {tenant ? (
                     <button
@@ -405,37 +386,31 @@ export function PropertyTenantProfileClient({ tenantId }: { tenantId: string }) 
                 </div>
               }
             />
-            <WorkspaceHubKpiBand
-              loading={loading}
-              items={[
-                {
-                  key: "access",
-                  icon: Users,
-                  label: "Portal",
-                  value: tenant ? accessLabel(tenant.accessStatus) : "—",
-                  sub: tenant?.hasActiveSession ? "Signed in now" : "No active session",
-                },
-                {
-                  key: "leases",
-                  icon: ScrollText,
-                  label: "Active leases",
-                  value: String(activeLeases.length),
-                  sub: `${tenant?.leases.length ?? 0} total`,
-                },
-                {
-                  key: "tickets",
-                  icon: LifeBuoy,
-                  label: "Open tickets",
-                  value: String(openTickets),
-                },
-                {
-                  key: "added",
-                  icon: Building2,
-                  label: "Added",
-                  value: tenant ? formatDate(tenant.createdAt) : "—",
-                },
-              ]}
-            />
+            {tenant ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={accessBadge(tenant.accessStatus)}>{accessLabel(tenant.accessStatus)}</span>
+                {tenant.hasActiveSession ? (
+                  <span className={WORKSPACE_BADGE_INFO_CLASS}>Signed in</span>
+                ) : null}
+                <span className={WORKSPACE_BADGE_NEUTRAL_CLASS}>
+                  {tenant.leases.filter((l) => l.status === "ACTIVE").length} active lease
+                  {tenant.leases.filter((l) => l.status === "ACTIVE").length === 1 ? "" : "s"}
+                </span>
+                {tenant.tickets.some((t) => t.status === "OPEN" || t.status === "IN_PROGRESS") ? (
+                  <span className={WORKSPACE_BADGE_WARNING_CLASS}>
+                    {
+                      tenant.tickets.filter((t) => t.status === "OPEN" || t.status === "IN_PROGRESS")
+                        .length
+                    }{" "}
+                    open ticket
+                    {tenant.tickets.filter((t) => t.status === "OPEN" || t.status === "IN_PROGRESS")
+                      .length === 1
+                      ? ""
+                      : "s"}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
           </WorkspaceHubChromeShell>
 
           {error ? (
@@ -483,119 +458,35 @@ export function PropertyTenantProfileClient({ tenantId }: { tenantId: string }) 
               </Link>
             </div>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-              <aside className="space-y-4">
-                <section className={`${WORKSPACE_PANEL_CLASS} ${WORKSPACE_PANEL_PAD_CLASS}`}>
-                  <div className="flex items-start gap-3">
+            <div className="space-y-4">
+              <section className={`${WORKSPACE_PANEL_CLASS} ${WORKSPACE_PANEL_PAD_CLASS}`}>
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
                     <div
-                      className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-base font-bold ring-1 ${avatarTone}`}
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold ring-1 ${avatarTone}`}
                       aria-hidden
                     >
                       {initials(tenant.name)}
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-lg font-semibold text-slate-900">{tenant.name}</h2>
-                        <span className={accessBadge(tenant.accessStatus)}>
-                          {accessLabel(tenant.accessStatus)}
-                        </span>
-                        {tenant.hasActiveSession ? (
-                          <span className={WORKSPACE_BADGE_INFO_CLASS}>Signed in</span>
-                        ) : null}
-                      </div>
-                      <p className="mt-1 text-sm text-slate-500">Added {formatDate(tenant.createdAt)}</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 space-y-2">
-                    <div className="rounded-[10px] border border-slate-200/90 bg-slate-50/80 px-3 py-2.5">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                        Email
-                      </p>
-                      <p className="mt-1 flex items-center gap-1.5 break-all text-sm font-medium text-slate-900">
+                    <div className="min-w-0 space-y-1.5">
+                      <p className="flex items-center gap-2 text-sm text-slate-700">
                         <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
-                        {tenant.email}
+                        <span className="break-all font-medium text-slate-900">{tenant.email}</span>
                       </p>
-                    </div>
-                    <div className="rounded-[10px] border border-slate-200/90 bg-slate-50/80 px-3 py-2.5">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                        Phone
-                      </p>
-                      <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-900">
+                      <p className="flex items-center gap-2 text-sm text-slate-700">
                         <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
-                        {tenant.phone?.trim() || "Not set"}
+                        <span className="font-medium text-slate-900">
+                          {tenant.phone?.trim() || "No phone on file"}
+                        </span>
                       </p>
+                      {tenant.pendingInvite ? (
+                        <p className="text-xs text-amber-700">
+                          Invite pending · expires {formatDate(tenant.pendingInvite.expiresAt)}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
-
-                  {editing ? (
-                    <div className="mt-4 rounded-[12px] border border-dashed border-slate-300 bg-slate-50/70 p-3">
-                      <p className="text-sm font-semibold text-slate-900">Edit profile</p>
-                      <div className="mt-3 grid gap-3">
-                        <label className="block">
-                          {fieldLabel("Name")}
-                          <input
-                            className={WORKSPACE_INPUT_CLASS}
-                            value={form.name}
-                            onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                          />
-                        </label>
-                        <label className="block">
-                          {fieldLabel("Phone")}
-                          <input
-                            className={WORKSPACE_INPUT_CLASS}
-                            type="tel"
-                            value={form.phone}
-                            onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-                          />
-                        </label>
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
-                          disabled={busy === "save"}
-                          onClick={() => void saveProfile()}
-                        >
-                          {busy === "save" ? "Saving…" : "Save"}
-                        </button>
-                        <button
-                          type="button"
-                          className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
-                          onClick={() => {
-                            setEditing(false);
-                            setForm({ name: tenant.name, phone: tenant.phone || "" });
-                          }}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {tenant.pendingInvite ? (
-                    <div className="mt-4 rounded-[10px] border border-amber-200 bg-amber-50/80 px-3 py-2.5 text-sm text-amber-950">
-                      Invite pending · expires {formatDate(tenant.pendingInvite.expiresAt)}
-                    </div>
-                  ) : null}
-
-                  {portal?.tenantSignInUrl ? (
-                    <div className="mt-4 rounded-[10px] border border-slate-200 bg-slate-50/80 px-3 py-2.5">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                        Tenant portal
-                      </p>
-                      <a
-                        href={portal.tenantSignInUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-1 block break-all text-sm font-medium text-blue-600 hover:text-blue-800"
-                      >
-                        {portal.tenantSignInUrl}
-                      </a>
-                    </div>
-                  ) : null}
-
-                  <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                  <div className="flex flex-wrap gap-2 sm:justify-end">
                     {!editing ? (
                       <button
                         type="button"
@@ -603,7 +494,7 @@ export function PropertyTenantProfileClient({ tenantId }: { tenantId: string }) 
                         onClick={() => setEditing(true)}
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden />
-                        Edit profile
+                        Edit
                       </button>
                     ) : null}
                     {tenant.accessStatus === "ready" ? (
@@ -626,231 +517,227 @@ export function PropertyTenantProfileClient({ tenantId }: { tenantId: string }) 
                       Remove
                     </button>
                   </div>
-                </section>
-              </aside>
+                </div>
 
-              <div className="space-y-4">
-                <section className={`${WORKSPACE_PANEL_CLASS} ${WORKSPACE_PANEL_PAD_CLASS}`}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                        Leases & units
-                      </p>
-                      <h3 className="mt-0.5 text-sm font-semibold text-slate-900">
-                        Homes and what’s included
-                      </h3>
+                {editing ? (
+                  <div className="mt-4 rounded-[12px] border border-dashed border-slate-300 bg-slate-50/70 p-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="block">
+                        {fieldLabel("Name")}
+                        <input
+                          className={WORKSPACE_INPUT_CLASS}
+                          value={form.name}
+                          onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+                        />
+                      </label>
+                      <label className="block">
+                        {fieldLabel("Phone")}
+                        <input
+                          className={WORKSPACE_INPUT_CLASS}
+                          type="tel"
+                          value={form.phone}
+                          onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+                        />
+                      </label>
                     </div>
-                    {fromPropertyId ? (
-                      <Link
-                        href={`/properties/${fromPropertyId}?tab=leases`}
-                        className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
+                        disabled={busy === "save"}
+                        onClick={() => void saveProfile()}
                       >
-                        Manage leases
-                      </Link>
-                    ) : null}
+                        {busy === "save" ? "Saving…" : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+                        onClick={() => {
+                          setEditing(false);
+                          setForm({ name: tenant.name, phone: tenant.phone || "" });
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </div>
+                ) : null}
+              </section>
 
-                  {tenant.leases.length === 0 ? (
-                    <p className="mt-4 text-sm text-slate-500">
-                      Not on a lease yet. Attach them from a building’s Leases tab.
+              <section className={`${WORKSPACE_PANEL_CLASS} ${WORKSPACE_PANEL_PAD_CLASS}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                      Leases
                     </p>
-                  ) : (
-                    <ul className="mt-4 grid gap-3">
-                      {tenant.leases.map((lease) => {
-                        const specs = unitSpecLine(lease.unit);
-                        const amenities = parseAmenities(lease.unit.whatsIncluded);
-                        return (
-                          <li
-                            key={lease.id}
-                            className={`overflow-hidden rounded-[12px] border bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
-                              lease.status === "ACTIVE"
-                                ? "border-emerald-200/80"
-                                : "border-slate-200"
-                            }`}
-                          >
-                            <div className="p-4">
-                              <div className="flex flex-wrap items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <h4 className="text-base font-semibold text-slate-900">
-                                      {lease.unit.name}
-                                    </h4>
-                                    <span className={leaseStatusBadge(lease.status)}>
-                                      {LEASE_STATUS_LABEL[lease.status] || lease.status}
-                                    </span>
-                                    {lease.isPrimary ? (
-                                      <span className={WORKSPACE_BADGE_NEUTRAL_CLASS}>Primary</span>
-                                    ) : null}
-                                  </div>
-                                  <p className="mt-1 text-sm text-slate-600">
-                                    <Link
-                                      href={`/properties/${lease.property.id}`}
-                                      className="font-medium text-blue-600 hover:text-blue-800"
-                                    >
-                                      {lease.property.name}
-                                    </Link>
-                                    <span className="text-slate-400"> · </span>
-                                    {lease.property.addressLine1}, {lease.property.city},{" "}
-                                    {lease.property.state}
-                                  </p>
-                                  {specs ? (
-                                    <p className="mt-1.5 text-sm font-medium text-slate-700">{specs}</p>
-                                  ) : null}
-                                </div>
-                                <div className="text-right">
-                                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                                    Rent
-                                  </p>
-                                  <p className="text-lg font-semibold tabular-nums text-slate-900">
-                                    {formatPropertyMoney(lease.agreedRentCents)}
-                                    <span className="text-sm font-medium text-slate-500">/mo</span>
-                                  </p>
-                                  <p className="mt-1">
-                                    <span className={balanceBadge(lease.balanceCents)}>
-                                      Bal {formatPropertyMoney(lease.balanceCents)}
-                                    </span>
-                                  </p>
-                                </div>
+                    <h3 className="mt-0.5 text-sm font-semibold text-slate-900">Units & amenities</h3>
+                  </div>
+                  {fromPropertyId ? (
+                    <Link
+                      href={`/properties/${fromPropertyId}?tab=leases`}
+                      className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+                    >
+                      Manage leases
+                    </Link>
+                  ) : null}
+                </div>
+
+                {tenant.leases.length === 0 ? (
+                  <p className="mt-4 text-sm text-slate-500">
+                    Not on a lease yet. Attach them from a building’s Leases tab.
+                  </p>
+                ) : (
+                  <ul className="mt-4 grid gap-3">
+                    {tenant.leases.map((lease) => {
+                      const specs = unitSpecLine(lease.unit);
+                      const amenities = parseAmenities(lease.unit.whatsIncluded);
+                      const meta = [
+                        `${formatPropertyMoney(lease.agreedRentCents)}/mo`,
+                        `due day ${lease.dueDay}`,
+                        `started ${formatDate(lease.startDate)}`,
+                        lease.endDate ? `ends ${formatDate(lease.endDate)}` : null,
+                        lease.agreement
+                          ? lease.agreement.status === "COMPLETED"
+                            ? "agreement signed"
+                            : "agreement in progress"
+                          : "no agreement",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ");
+                      return (
+                        <li
+                          key={lease.id}
+                          className={`rounded-[12px] border p-4 ${
+                            lease.status === "ACTIVE"
+                              ? "border-emerald-200/80 bg-white"
+                              : "border-slate-200 bg-white"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h4 className="text-base font-semibold text-slate-900">
+                                  {lease.unit.name}
+                                </h4>
+                                <span className={leaseStatusBadge(lease.status)}>
+                                  {LEASE_STATUS_LABEL[lease.status] || lease.status}
+                                </span>
+                                {lease.isPrimary ? (
+                                  <span className={WORKSPACE_BADGE_NEUTRAL_CLASS}>Primary</span>
+                                ) : null}
                               </div>
-
-                              {amenities.length ? (
-                                <div className="mt-3">
-                                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                                    Amenities included
-                                  </p>
-                                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                    {amenities.map((item) => (
-                                      <span
-                                        key={item.toLowerCase()}
-                                        className="inline-flex items-center rounded-full border border-slate-200/90 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600"
-                                      >
-                                        {item}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
-                              ) : null}
-
-                              {lease.unit.description?.trim() ? (
-                                <p className="mt-3 text-sm leading-relaxed text-slate-500">
-                                  {lease.unit.description.trim()}
-                                </p>
-                              ) : null}
-
-                              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                                <div className="rounded-[10px] border border-slate-200/90 bg-slate-50/80 px-2.5 py-2">
-                                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                                    Due
-                                  </p>
-                                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                                    Day {lease.dueDay}
-                                  </p>
-                                </div>
-                                <div className="rounded-[10px] border border-slate-200/90 bg-slate-50/80 px-2.5 py-2">
-                                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                                    Started
-                                  </p>
-                                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                                    {formatDate(lease.startDate)}
-                                  </p>
-                                </div>
-                                <div className="rounded-[10px] border border-slate-200/90 bg-slate-50/80 px-2.5 py-2">
-                                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                                    Ends
-                                  </p>
-                                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                                    {formatDate(lease.endDate)}
-                                  </p>
-                                </div>
-                                <div className="rounded-[10px] border border-slate-200/90 bg-slate-50/80 px-2.5 py-2">
-                                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                                    Agreement
-                                  </p>
-                                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                                    {lease.agreement
-                                      ? lease.agreement.status === "COMPLETED"
-                                        ? "Signed"
-                                        : "In progress"
-                                      : "None"}
-                                  </p>
-                                </div>
-                              </div>
-
-                              <div className="mt-3 flex flex-wrap gap-2">
+                              <p className="mt-1 text-sm text-slate-600">
                                 <Link
-                                  href={`/properties/${lease.property.id}?tab=leases`}
+                                  href={`/properties/${lease.property.id}`}
+                                  className="font-medium text-blue-600 hover:text-blue-800"
+                                >
+                                  {lease.property.name}
+                                </Link>
+                                <span className="text-slate-400"> · </span>
+                                {lease.property.addressLine1}, {lease.property.city},{" "}
+                                {lease.property.state}
+                              </p>
+                              {specs ? (
+                                <p className="mt-1.5 text-sm font-medium text-slate-700">{specs}</p>
+                              ) : null}
+                              <p className="mt-1 text-sm text-slate-500">{meta}</p>
+                              <p className="mt-1.5">
+                                <span className={balanceBadge(lease.balanceCents)}>
+                                  Balance {formatPropertyMoney(lease.balanceCents)}
+                                </span>
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap gap-2 sm:justify-end">
+                              <Link
+                                href={`/properties/${lease.property.id}?tab=leases`}
+                                className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+                              >
+                                <DoorOpen className="h-3.5 w-3.5" aria-hidden />
+                                Building
+                              </Link>
+                              {lease.agreement ? (
+                                <Link
+                                  href={`/agreements/${lease.agreement.id}`}
+                                  className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
+                                >
+                                  <FileSignature className="h-3.5 w-3.5" aria-hidden />
+                                  Agreement
+                                </Link>
+                              ) : (
+                                <Link
+                                  href={`/agreements/new?propertyLeaseId=${encodeURIComponent(lease.id)}`}
                                   className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
                                 >
-                                  <DoorOpen className="h-3.5 w-3.5" aria-hidden />
-                                  Open building
+                                  <FileSignature className="h-3.5 w-3.5" aria-hidden />
+                                  Create agreement
                                 </Link>
-                                {lease.agreement ? (
-                                  <Link
-                                    href={`/agreements/${lease.agreement.id}`}
-                                    className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
-                                  >
-                                    <FileSignature className="h-3.5 w-3.5" aria-hidden />
-                                    Open agreement
-                                  </Link>
-                                ) : (
-                                  <Link
-                                    href={`/agreements/new?propertyLeaseId=${encodeURIComponent(lease.id)}`}
-                                    className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
-                                  >
-                                    <FileSignature className="h-3.5 w-3.5" aria-hidden />
-                                    Create agreement
-                                  </Link>
-                                )}
-                              </div>
+                              )}
                             </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </section>
+                          </div>
 
+                          {amenities.length ? (
+                            <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
+                              {amenities.map((item) => (
+                                <span
+                                  key={item.toLowerCase()}
+                                  className="inline-flex items-center rounded-full border border-slate-200/90 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600"
+                                >
+                                  {item}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+
+                          {lease.unit.description?.trim() ? (
+                            <p className="mt-3 text-sm leading-relaxed text-slate-500">
+                              {lease.unit.description.trim()}
+                            </p>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+
+              {tenant.tickets.length > 0 ? (
                 <section className={`${WORKSPACE_PANEL_CLASS} ${WORKSPACE_PANEL_PAD_CLASS}`}>
                   <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                    Recent tickets
+                    Tickets
                   </p>
                   <h3 className="mt-0.5 text-sm font-semibold text-slate-900">Support history</h3>
-                  {tenant.tickets.length === 0 ? (
-                    <p className="mt-3 text-sm text-slate-500">No tickets yet.</p>
-                  ) : (
-                    <ul className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-[12px] border border-slate-200">
-                      {tenant.tickets.map((ticket) => (
-                        <li key={ticket.id} className="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2.5">
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-900">
-                              {ticket.subject}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              {ticket.propertyName}
-                              {ticket.unitName ? ` · ${ticket.unitName}` : ""} ·{" "}
-                              {formatDate(ticket.createdAt)}
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className={WORKSPACE_BADGE_NEUTRAL_CLASS}>
-                              {propertyTicketStatusLabel(ticket.status)}
-                            </span>
-                            <span className={WORKSPACE_BADGE_NEUTRAL_CLASS}>
-                              {propertyTicketPriorityLabel(ticket.priority)}
-                            </span>
-                            <Link
-                              href={`/properties/${ticket.propertyId}?tab=tickets&ticket=${ticket.id}`}
-                              className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
-                            >
-                              View
-                            </Link>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <ul className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-[12px] border border-slate-200">
+                    {tenant.tickets.map((ticket) => (
+                      <li
+                        key={ticket.id}
+                        className="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {ticket.subject}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {ticket.propertyName}
+                            {ticket.unitName ? ` · ${ticket.unitName}` : ""} ·{" "}
+                            {formatDate(ticket.createdAt)}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={WORKSPACE_BADGE_NEUTRAL_CLASS}>
+                            {propertyTicketStatusLabel(ticket.status)}
+                          </span>
+                          <Link
+                            href={`/properties/${ticket.propertyId}?tab=tickets&ticket=${ticket.id}`}
+                            className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+                          >
+                            View
+                          </Link>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 </section>
-              </div>
+              ) : null}
             </div>
           )}
         </div>

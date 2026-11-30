@@ -168,13 +168,6 @@ type TenantRow = {
   leases?: TenantLeaseLink[];
 };
 
-type PortalInfo = {
-  portalDisplayName: string | null;
-  portalUrl: string | null;
-  tenantSignInUrl: string | null;
-  portalConnectionStatus: string;
-};
-
 type FeeRow = {
   id: string;
   applicantName: string;
@@ -378,6 +371,14 @@ function trimNum(n: number) {
   return Number.isInteger(n) ? String(n) : String(n);
 }
 
+function formatFloorLabel(raw: string | null | undefined) {
+  const label = raw?.trim();
+  if (!label) return null;
+  if (/^(floor|fl\.?|suite|ste\.?|unit)\b/i.test(label)) return label;
+  if (/^\d+[A-Za-z]?$/.test(label)) return `Floor ${label}`;
+  return label;
+}
+
 function unitSpecLine(u: Unit) {
   const parts: string[] = [];
   if (u.squareFeet != null && u.squareFeet > 0) {
@@ -385,7 +386,8 @@ function unitSpecLine(u: Unit) {
   }
   const bedsBaths = formatBedsBaths(u.bedrooms, u.bathrooms);
   if (bedsBaths) parts.push(bedsBaths);
-  if (u.floorLabel?.trim()) parts.push(u.floorLabel.trim());
+  const floor = formatFloorLabel(u.floorLabel);
+  if (floor) parts.push(floor);
   return parts.join(" · ");
 }
 
@@ -722,7 +724,6 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
   });
   const [property, setProperty] = useState<Property | null>(null);
   const [tenants, setTenants] = useState<TenantRow[]>([]);
-  const [portal, setPortal] = useState<PortalInfo | null>(null);
   const [fees, setFees] = useState<FeeRow[]>([]);
   const [tickets, setTickets] = useState<TicketRow[]>([]);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(
@@ -805,7 +806,6 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
       if (tenantRes.ok) {
         const tJson = await tenantRes.json();
         setTenants(tJson.tenants || []);
-        setPortal(tJson.portal || null);
       }
       if (feeRes.ok) {
         const feeJson = await feeRes.json();
@@ -1788,32 +1788,6 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
               {/* Tenants */}
               {tab === "tenants" ? (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-slate-200 bg-slate-50/70 px-3 py-3">
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                        Tenant portal
-                      </p>
-                      {portal?.tenantSignInUrl ? (
-                        <a
-                          href={portal.tenantSignInUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-0.5 block break-all text-sm font-medium text-blue-600 hover:text-blue-800"
-                        >
-                          {portal.tenantSignInUrl}
-                        </a>
-                      ) : (
-                        <p className="mt-0.5 text-sm text-amber-700">
-                          Set a tenant sign-in URL in Portal settings so invites become clickable links.
-                        </p>
-                      )}
-                    </div>
-                    <Link href="/properties/settings" className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}>
-                      <Settings2 className="h-3.5 w-3.5" aria-hidden />
-                      Portal settings
-                    </Link>
-                  </div>
-
                   {lastInvite ? (
                     <div className="rounded-[12px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
                       <p className="font-semibold">Invite for {lastInvite.tenantName}</p>
