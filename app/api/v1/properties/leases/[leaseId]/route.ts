@@ -36,9 +36,29 @@ export async function GET(req: Request, ctxParams: Ctx) {
       agreedRentCents: true,
       dueDay: true,
       property: {
-        select: { id: true, name: true, addressLine1: true, city: true, state: true, postalCode: true },
+        select: {
+          id: true,
+          name: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          postalCode: true,
+        },
       },
-      unit: { select: { id: true, name: true } },
+      unit: {
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          floorLabel: true,
+          bedrooms: true,
+          bathrooms: true,
+          squareFeet: true,
+          whatsIncluded: true,
+          description: true,
+        },
+      },
     },
   });
   if (!lease) return privateNoStoreJson({ error: "Lease not found" }, { status: 404 });

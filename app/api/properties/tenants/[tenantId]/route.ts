@@ -7,6 +7,7 @@ import {
 import { limitAuthenticatedRequest } from "@/lib/authenticated-rate-limit";
 import { prisma } from "@/lib/prisma";
 import { recordOwnerWorkspaceAudit } from "@/lib/owner-workspace-audit";
+import { getPropertyLeaseBalanceCents } from "@/lib/properties-ledger";
 import {
   createPropertyTenantInvite,
   revokeAllPropertyTenantSessions,
@@ -15,6 +16,190 @@ import { gatePropertiesOwnerApi, noStoreJson } from "@/lib/properties-owner-gate
 import { escapeEmailHtml, sendEmail } from "@/lib/email";
 
 type Ctx = { params: Promise<{ tenantId: string }> };
+
+export async function GET(req: Request, ctxParams: Ctx) {
+  const gated = await gatePropertiesOwnerApi(req, "properties.read");
+  if ("error" in gated) return gated.error;
+  const { ctx } = gated;
+  const { tenantId } = await ctxParams.params;
+
+  const [tenant, portal] = await Promise.all([
+    prisma.propertyTenant.findFirst({
+      where: { id: tenantId, ownerId: ctx.ownerId, archivedAt: null },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        passwordHash: true,
+        createdAt: true,
+        updatedAt: true,
+        invites: {
+          where: { usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { id: true, expiresAt: true, createdAt: true },
+        },
+        sessions: {
+          where: { revokedAt: null, expiresAt: { gt: new Date() } },
+          select: { id: true, lastSeenAt: true, createdAt: true, expiresAt: true },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+        },
+        leaseParties: {
+          orderBy: { createdAt: "desc" },
+          select: {
+            isPrimary: true,
+            lease: {
+              select: {
+                id: true,
+                status: true,
+                startDate: true,
+                endDate: true,
+                agreedRentCents: true,
+                dueDay: true,
+                archivedAt: true,
+                property: {
+                  select: {
+                    id: true,
+                    name: true,
+                    addressLine1: true,
+                    city: true,
+                    state: true,
+                    postalCode: true,
+                  },
+                },
+                unit: {
+                  select: {
+                    id: true,
+                    name: true,
+                    type: true,
+                    squareFeet: true,
+                    bedrooms: true,
+                    bathrooms: true,
+                    floorLabel: true,
+                    whatsIncluded: true,
+                    description: true,
+                    askingRentCents: true,
+                  },
+                },
+                agreements: {
+                  where: { archivedAt: null, status: { not: "ARCHIVED" } },
+                  orderBy: { lastActivityAt: "desc" },
+                  take: 1,
+                  select: { id: true, title: true, status: true, lastActivityAt: true },
+                },
+              },
+            },
+          },
+        },
+        tickets: {
+          orderBy: { createdAt: "desc" },
+          take: 8,
+          select: {
+            id: true,
+            subject: true,
+            status: true,
+            priority: true,
+            createdAt: true,
+            property: { select: { id: true, name: true } },
+            unit: { select: { id: true, name: true } },
+          },
+        },
+      },
+    }),
+    prisma.propertyPortalConfig.findUnique({
+      where: { ownerId: ctx.ownerId },
+      select: {
+        portalDisplayName: true,
+        portalUrl: true,
+        tenantSignInUrl: true,
+        portalConnectionStatus: true,
+      },
+    }),
+  ]);
+
+  if (!tenant) return noStoreJson({ error: "Tenant not found" }, { status: 404 });
+
+  const pendingInvite = tenant.invites[0] ?? null;
+  const canSignIn = Boolean(tenant.passwordHash);
+  const accessStatus = canSignIn ? "ready" : pendingInvite ? "invite_pending" : "not_invited";
+
+  const leases = [];
+  for (const party of tenant.leaseParties) {
+    const lease = party.lease;
+    if (lease.archivedAt) continue;
+    const balanceCents = await getPropertyLeaseBalanceCents({
+      ownerId: ctx.ownerId,
+      leaseId: lease.id,
+    });
+    const agreement = lease.agreements[0] ?? null;
+    leases.push({
+      id: lease.id,
+      status: lease.status,
+      startDate: lease.startDate.toISOString().slice(0, 10),
+      endDate: lease.endDate?.toISOString().slice(0, 10) ?? null,
+      agreedRentCents: lease.agreedRentCents,
+      dueDay: lease.dueDay,
+      balanceCents,
+      isPrimary: party.isPrimary,
+      property: lease.property,
+      unit: lease.unit,
+      agreement: agreement
+        ? {
+            id: agreement.id,
+            title: agreement.title,
+            status: agreement.status,
+            lastActivityAt: agreement.lastActivityAt.toISOString(),
+          }
+        : null,
+    });
+  }
+
+  return noStoreJson({
+    portal: {
+      portalDisplayName: portal?.portalDisplayName ?? null,
+      portalUrl: portal?.portalUrl ?? null,
+      tenantSignInUrl: portal?.tenantSignInUrl ?? null,
+      portalConnectionStatus: portal?.portalConnectionStatus ?? "DISCONNECTED",
+    },
+    tenant: {
+      id: tenant.id,
+      name: tenant.name,
+      email: tenant.email,
+      phone: tenant.phone,
+      createdAt: tenant.createdAt.toISOString(),
+      updatedAt: tenant.updatedAt.toISOString(),
+      canSignIn,
+      hasActiveSession: tenant.sessions.length > 0,
+      accessStatus,
+      pendingInvite: pendingInvite
+        ? {
+            id: pendingInvite.id,
+            expiresAt: pendingInvite.expiresAt.toISOString(),
+            createdAt: pendingInvite.createdAt.toISOString(),
+          }
+        : null,
+      sessions: tenant.sessions.map((s) => ({
+        id: s.id,
+        createdAt: s.createdAt.toISOString(),
+        lastSeenAt: s.lastSeenAt?.toISOString() ?? null,
+        expiresAt: s.expiresAt.toISOString(),
+      })),
+      leases,
+      tickets: tenant.tickets.map((t) => ({
+        id: t.id,
+        subject: t.subject,
+        status: t.status,
+        priority: t.priority,
+        createdAt: t.createdAt.toISOString(),
+        propertyId: t.property.id,
+        propertyName: t.property.name,
+        unitName: t.unit?.name ?? null,
+      })),
+    },
+  });
+}
 
 export async function PATCH(req: Request, ctxParams: Ctx) {
   const gated = await gatePropertiesOwnerApi(req, "properties.write");

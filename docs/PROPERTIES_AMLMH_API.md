@@ -89,7 +89,8 @@ Auth and invitation routes are rate-limited per IP.
 
 ### Tenant private data (portal + tenant session)
 
-- `GET /api/v1/properties/me/leases` — lease summaries + balances
+- `GET /api/v1/properties/me/leases` — lease summaries + balances (includes unit layout fields when set)
+- `GET /api/v1/properties/me/portal` — tenant-safe portal branding/contact (`displayName`, `mail`, From/reply-to)
 - `GET /api/v1/properties/leases/:leaseId` — lease detail (must be a party on the lease)
 - `GET /api/v1/properties/leases/:leaseId/payments` — ledger history
 - `GET /api/v1/properties/leases/:leaseId/notices` — published notices for that lease/tenant
