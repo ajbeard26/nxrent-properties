@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FileSignature } from "lucide-react";
+import { Check, Copy, FileSignature, KeyRound, Plug } from "lucide-react";
 import { AppShell } from "@/app/_components/app-shell";
 import { WorkspaceHubHeader } from "@/app/_components/workspace-hub-header";
 import { WorkspaceHubChromeShell } from "@/app/_components/workspace-hub-primitives";
@@ -11,6 +11,8 @@ import {
   WORKSPACE_BADGE_NEUTRAL_CLASS,
   WORKSPACE_BADGE_SUCCESS_CLASS,
   WORKSPACE_BADGE_WARNING_CLASS,
+  WORKSPACE_EMPTY_STATE_CLASS,
+  WORKSPACE_HUB_BTN_DANGER_COMPACT_CLASS,
   WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS,
   WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS,
   WORKSPACE_HUB_PAGE_CLASS,
@@ -19,7 +21,7 @@ import {
   WORKSPACE_PANEL_PAD_CLASS,
 } from "@/lib/workspace-ui";
 
-type SettingsTab = "portal" | "admin";
+type SettingsTab = "portal" | "api" | "admin";
 
 type FeatureFlags = {
   agreements: {
@@ -42,6 +44,15 @@ type Settings = {
   portalConnectedAt: string | null;
 };
 
+type ApiKey = {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+};
+
 type RecommendedPortal = {
   portalUrl: string;
   tenantSignInUrl: string;
@@ -51,11 +62,13 @@ type RecommendedPortal = {
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "portal", label: "Portal" },
+  { id: "api", label: "API" },
   { id: "admin", label: "Admin" },
 ];
 
 function parseTab(raw: string | null): SettingsTab {
-  if (raw === "admin" || raw === "product") return "admin";
+  if (raw === "api" || raw === "admin") return raw;
+  if (raw === "product") return "admin";
   return "portal";
 }
 
@@ -66,9 +79,13 @@ export function PropertiesSettingsClient() {
 
   const [settings, setSettings] = useState<Settings | null>(null);
   const [recommended, setRecommended] = useState<RecommendedPortal | null>(null);
+  const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [secretOnce, setSecretOnce] = useState("");
+  const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [keyName, setKeyName] = useState("AMLMH");
   const [form, setForm] = useState({
     portalDisplayName: "",
     noticeSenderName: "",
@@ -106,6 +123,7 @@ export function PropertiesSettingsClient() {
     }
     setSettings(json.settings);
     setRecommended(json.recommended || null);
+    setApiKeys(json.apiKeys || []);
     setForm({
       portalDisplayName: json.settings?.portalDisplayName || "",
       noticeSenderName: json.settings?.noticeSenderName || "",
@@ -185,6 +203,63 @@ export function PropertiesSettingsClient() {
     }
   }
 
+  async function createKey() {
+    setError("");
+    setMessage("");
+    setSecretOnce("");
+    setCopied(false);
+    const name = keyName.trim() || "AMLMH";
+    const res = await fetch("/api/properties/settings/api-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "create", name }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json.error || "Unable to create API key");
+      return;
+    }
+    setSecretOnce(json.secret || "");
+    setMessage(json.warning || "Copy this secret now — it will not be shown again.");
+    setTab("api");
+    await load();
+  }
+
+  async function rotateKey(keyId: string) {
+    if (!window.confirm("Rotate this key? The previous secret stops working immediately.")) return;
+    setError("");
+    setCopied(false);
+    const res = await fetch("/api/properties/settings/api-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "rotate", keyId }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json.error || "Unable to rotate key");
+      return;
+    }
+    setSecretOnce(json.secret || "");
+    setMessage(json.warning || "New secret shown once.");
+    await load();
+  }
+
+  async function revokeKey(keyId: string) {
+    if (!window.confirm("Revoke this API key?")) return;
+    const res = await fetch("/api/properties/settings/api-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "revoke", keyId }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json.error || "Unable to revoke key");
+      return;
+    }
+    setMessage("API key revoked.");
+    await load();
+  }
+
   async function testEmail() {
     const res = await fetch("/api/properties/settings/test-email", { method: "POST" });
     const json = await res.json().catch(() => ({}));
@@ -209,6 +284,17 @@ export function PropertiesSettingsClient() {
     await load();
   }
 
+  async function copySecret() {
+    if (!secretOnce) return;
+    try {
+      await navigator.clipboard.writeText(secretOnce);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("Could not copy — select the secret and copy manually.");
+    }
+  }
+
   const verificationClass =
     settings?.noticeFromVerification === "VERIFIED"
       ? WORKSPACE_BADGE_SUCCESS_CLASS
@@ -219,11 +305,15 @@ export function PropertiesSettingsClient() {
   const portalUrl = recommended?.portalUrl || settings?.portalUrl || "https://p.nxrent.com";
   const tenantSignInUrl =
     recommended?.tenantSignInUrl || settings?.tenantSignInUrl || "https://p.nxrent.com/tenant/login";
+  const activeKeys = apiKeys.filter((k) => !k.revokedAt);
+  const revokedKeys = apiKeys.filter((k) => k.revokedAt);
 
   const subtitle =
-    activeTab === "admin"
-      ? "Turn product features on or off for this Properties host."
-      : "Display name, notice sender, and fixed tenant portal URLs.";
+    activeTab === "api"
+      ? "Create and rotate API keys for AMLMH (A&M Landmark Holdings)."
+      : activeTab === "admin"
+        ? "Product features for this Properties host."
+        : "Display name, notice sender, and fixed tenant portal URLs.";
 
   return (
     <AppShell
@@ -345,6 +435,152 @@ export function PropertiesSettingsClient() {
                 </span>
               </div>
             </section>
+          ) : null}
+
+          {activeTab === "api" ? (
+            <div className="space-y-4">
+              {secretOnce ? (
+                <div className="rounded-[12px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                  <p className="font-semibold">New API secret — copy now</p>
+                  <p className="mt-1 text-xs text-amber-800/90">
+                    Put this on the AMLMH server only. It will not be shown again.
+                  </p>
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <code className="min-w-0 flex-1 break-all rounded-[10px] border border-amber-200/80 bg-white px-3 py-2 text-[12px] text-slate-900">
+                      {secretOnce}
+                    </code>
+                    <button
+                      type="button"
+                      className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
+                      onClick={() => void copySecret()}
+                    >
+                      {copied ? (
+                        <Check className="h-3.5 w-3.5" aria-hidden />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" aria-hidden />
+                      )}
+                      {copied ? "Copied" : "Copy secret"}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              <section className={`${WORKSPACE_PANEL_CLASS} ${WORKSPACE_PANEL_PAD_CLASS}`}>
+                <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                  Integration
+                </p>
+                <h2 className="mt-1 text-sm font-semibold text-slate-900">AMLMH API keys</h2>
+                <p className="mt-1 max-w-xl text-sm text-slate-500">
+                  Use{" "}
+                  <code className="rounded bg-slate-100 px-1 text-[11px]">
+                    Authorization: Bearer nxprop_…
+                  </code>{" "}
+                  from the AMLMH server. A portal key alone never returns private tenant data.
+                </p>
+
+                <div className="mt-4 flex flex-col gap-2 rounded-[12px] border border-slate-200/90 bg-slate-50/60 p-3 sm:flex-row sm:items-end">
+                  <label className="block min-w-0 flex-1">
+                    <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                      Key name
+                    </span>
+                    <input
+                      className={WORKSPACE_INPUT_CLASS}
+                      value={keyName}
+                      onChange={(e) => setKeyName(e.target.value)}
+                      placeholder="AMLMH"
+                      aria-label="API key name"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
+                    onClick={() => void createKey()}
+                  >
+                    <KeyRound className="h-3.5 w-3.5" aria-hidden />
+                    Create key
+                  </button>
+                  <button
+                    type="button"
+                    className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+                    onClick={() => void connectionCheck()}
+                  >
+                    <Plug className="h-3.5 w-3.5" aria-hidden />
+                    Connection check
+                  </button>
+                </div>
+
+                {activeKeys.length === 0 ? (
+                  <div className={`${WORKSPACE_EMPTY_STATE_CLASS} mt-4 border-0 bg-transparent py-10`}>
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                      <KeyRound className="h-5 w-5" strokeWidth={1.5} aria-hidden />
+                    </div>
+                    <p className="text-sm font-semibold text-slate-800">No API keys yet</p>
+                    <p className="max-w-sm text-[13px] leading-relaxed text-slate-500">
+                      Create a key for AMLMH, copy the secret into the AMLMH server env, then run
+                      connection check.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="mt-4 space-y-2">
+                    {activeKeys.map((key) => (
+                      <li
+                        key={key.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-slate-200 px-3 py-3 text-sm"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-medium text-slate-900">
+                            {key.name} · <code className="text-xs">{key.keyPrefix}…</code>
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            Created {new Date(key.createdAt).toLocaleString()}
+                            {key.lastUsedAt
+                              ? ` · Last used ${new Date(key.lastUsedAt).toLocaleString()}`
+                              : " · Not used yet"}
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+                            onClick={() => void rotateKey(key.id)}
+                          >
+                            Rotate
+                          </button>
+                          <button
+                            type="button"
+                            className={WORKSPACE_HUB_BTN_DANGER_COMPACT_CLASS}
+                            onClick={() => void revokeKey(key.id)}
+                          >
+                            Revoke
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {revokedKeys.length > 0 ? (
+                  <div className="mt-6">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                      Revoked
+                    </p>
+                    <ul className="mt-2 space-y-1.5">
+                      {revokedKeys.map((key) => (
+                        <li
+                          key={key.id}
+                          className="flex items-center justify-between gap-2 rounded-[10px] border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500"
+                        >
+                          <span>
+                            {key.name} · <code>{key.keyPrefix}…</code>
+                          </span>
+                          <span className={WORKSPACE_BADGE_NEUTRAL_CLASS}>Revoked</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </section>
+            </div>
           ) : null}
 
           {activeTab === "admin" ? (

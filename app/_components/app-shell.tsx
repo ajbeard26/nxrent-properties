@@ -487,9 +487,10 @@ const OWNER_PORTAL_SHORTCUTS = [
 ];
 
 const PROPERTIES_PORTAL_SHORTCUTS = [
-  { href: "/properties", label: "Portfolio", icon: "properties" as const },
+  { href: "/properties", label: "Buildings", icon: "properties" as const },
   { href: "/properties/tickets", label: "Tickets", icon: "inbox" as const },
   { href: "/agreements", label: "Agreements", icon: "documents" as const },
+  { href: "/properties/settings?tab=admin", label: "Admin", icon: "settings" as const },
 ];
 
 const TENANT_PORTAL_SHORTCUTS = [
