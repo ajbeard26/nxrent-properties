@@ -20,12 +20,15 @@ export default function AgreementTemplatesPage() {
         <div className={WORKSPACE_HUB_PAGE_CLASS}>
           <WorkspaceHubChromeShell>
             <WorkspaceHubHeader
-              title="Agreement templates"
-              subtitle="Reusable lease templates for your properties."
+              kicker="Leases"
+              title="Templates"
+              subtitle="Reusable lease templates for your portfolio."
             />
           </WorkspaceHubChromeShell>
-          <AgreementsWorkspaceNav active="templates" />
-          <TemplatesClient />
+          <div className="mt-4 space-y-4">
+            <AgreementsWorkspaceNav active="templates" />
+            <TemplatesClient />
+          </div>
         </div>
       </div>
     </AppShell>

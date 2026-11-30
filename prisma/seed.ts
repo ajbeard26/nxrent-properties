@@ -107,7 +107,14 @@ async function main() {
       });
     }
 
+    await prisma.systemConfig.upsert({
+      where: { key: "platform.agreements.enabled" },
+      update: { value: "true" },
+      create: { key: "platform.agreements.enabled", value: "true" },
+    });
+
     console.log(`OK — Properties owner ready: ${email}`);
+    console.log("Agreements feature enabled (platform.agreements.enabled=true)");
     console.log("Sign in at /p/owner/login");
   } finally {
     await prisma.$disconnect();

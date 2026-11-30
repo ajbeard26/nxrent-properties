@@ -29,13 +29,18 @@ function parseTruthy(raw: string | null | undefined): boolean {
   return s === "1" || s === "true" || s === "yes" || s === "on";
 }
 
-/** Platform rollout flag (off by default). Env NXRENT_AGREEMENTS_ENABLED can force on for staging. */
+/**
+ * Platform rollout flag.
+ * Properties product (`p.nxrent`): on by default when unset.
+ * Env NXRENT_AGREEMENTS_ENABLED can force on/off.
+ */
 export async function isAgreementsFeatureEnabled(): Promise<boolean> {
   const env = process.env.NXRENT_AGREEMENTS_ENABLED?.trim().toLowerCase();
   if (env === "1" || env === "true" || env === "yes" || env === "on") return true;
   if (env === "0" || env === "false" || env === "no" || env === "off") return false;
   const row = await prisma.systemConfig.findUnique({ where: { key: AGREEMENTS_FEATURE_FLAG_KEY } });
-  return parseTruthy(row?.value);
+  if (!row) return true;
+  return parseTruthy(row.value);
 }
 
 /** True when env forces the flag (admin UI cannot override env). */

@@ -51,13 +51,19 @@ function isOwnerNavChildActive(pathname: string, searchParams: { get: (key: stri
   if (childPath === "/tenants" && q === -1) {
     if (searchParams.get("profile") || searchParams.get("add") === "1") return false;
   }
-  if (q === -1) return true;
+  const curTab = searchParams.get("tab");
+  if (q === -1) {
+    // Default settings hub — not active when a named tab (api/admin) is open.
+    if (childPath === "/properties/settings") {
+      return curTab == null || curTab === "" || curTab === "portal";
+    }
+    return true;
+  }
   const want = new URLSearchParams(childHref.slice(q + 1));
   const tabW = want.get("tab");
   if (tabW == null) return true;
-  const cur = searchParams.get("tab");
-  if (tabW === "account") return cur == null || cur === "" || cur === "account";
-  return cur === tabW;
+  if (tabW === "account") return curTab == null || curTab === "" || curTab === "account";
+  return curTab === tabW;
 }
 
 function flatNavSubline(item: NavItem, collapsed: boolean) {
@@ -484,7 +490,6 @@ const PROPERTIES_PORTAL_SHORTCUTS = [
   { href: "/properties", label: "Portfolio", icon: "properties" as const },
   { href: "/properties/tickets", label: "Tickets", icon: "inbox" as const },
   { href: "/agreements", label: "Agreements", icon: "documents" as const },
-  { href: "/notifications", label: "Notifications", icon: "notif" as const },
 ];
 
 const TENANT_PORTAL_SHORTCUTS = [

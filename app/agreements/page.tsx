@@ -21,9 +21,9 @@ export default function AgreementsPage() {
         <div className={WORKSPACE_HUB_PAGE_CLASS}>
           <WorkspaceHubChromeShell>
             <WorkspaceHubHeader
-              kicker="Documents"
+              kicker="Leases"
               title="Agreements"
-              subtitle="Create, send, and track lease agreements."
+              subtitle="Create, send, and track residential lease agreements."
             />
           </WorkspaceHubChromeShell>
           <div className="mt-4 space-y-4">

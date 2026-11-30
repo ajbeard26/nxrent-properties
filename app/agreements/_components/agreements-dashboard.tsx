@@ -244,20 +244,17 @@ export function AgreementsDashboard({ hideSignPlus = false }: { hideSignPlus?: b
   if (error?.code === "FEATURE_DISABLED") {
     return (
       <div className={`${WORKSPACE_PANEL_CLASS} p-6`}>
-        <p className="text-sm font-semibold text-slate-900">Rolling out soon</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">Agreements</p>
+        <p className="mt-1 text-sm font-semibold text-slate-900">Agreements is turned off</p>
         <p className="mt-1 max-w-xl text-sm text-slate-500">
-          Documents & Agreements is installed but not enabled on this host yet. An NXRENT admin can turn on{" "}
-          <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px]">platform.agreements.enabled</code>{" "}
-          (or set <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px]">NXRENT_AGREEMENTS_ENABLED=true</code>
-          ).
+          Enable lease agreements from Portfolio → Settings → Product features, then refresh this page.
         </p>
-        <p className="mt-3 text-sm text-slate-500">
-          Meanwhile, use{" "}
-          <Link href="/documents" className="font-semibold text-blue-700 hover:underline">
-            Documents → Vault
-          </Link>{" "}
-          for file storage. Portal-acked leases for existing renters remain available on each renter profile.
-        </p>
+        <Link
+          href="/properties/settings?tab=admin"
+          className={`${WORKSPACE_HUB_BTN_PRIMARY_CLASS} mt-4 inline-flex`}
+        >
+          Open Admin
+        </Link>
       </div>
     );
   }
@@ -265,12 +262,16 @@ export function AgreementsDashboard({ hideSignPlus = false }: { hideSignPlus?: b
   if (error?.code === "PLAN_REQUIRED") {
     return (
       <div className={`${WORKSPACE_PANEL_CLASS} p-6`}>
-        <p className="text-sm font-semibold text-slate-900">Upgrade required</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">Agreements</p>
+        <p className="mt-1 text-sm font-semibold text-slate-900">Plan required</p>
         <p className="mt-1 text-sm text-slate-500">
-          Documents & Agreements is included on Growth and Scale.
+          Lease agreements need a Growth or Scale Properties plan on this account.
         </p>
-        <Link href="/settings?tab=billing" className={`${WORKSPACE_HUB_BTN_PRIMARY_CLASS} mt-4 inline-flex`}>
-          View plans
+        <Link
+          href="/properties/settings"
+          className={`${WORKSPACE_HUB_BTN_SECONDARY_CLASS} mt-4 inline-flex`}
+        >
+          Back to settings
         </Link>
       </div>
     );

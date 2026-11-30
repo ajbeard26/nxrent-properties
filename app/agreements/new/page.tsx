@@ -21,20 +21,23 @@ export default function NewAgreementPage() {
         <div className={WORKSPACE_HUB_PAGE_CLASS}>
           <WorkspaceHubChromeShell>
             <WorkspaceHubHeader
+              kicker="Leases"
               title="New agreement"
               subtitle="Start from a template. Not legal advice — have an attorney review before use."
             />
           </WorkspaceHubChromeShell>
-          <AgreementsWorkspaceNav active="create" />
-          <Suspense
-            fallback={
-              <div className="rounded-[12px] border border-slate-200 bg-white p-8 text-sm text-slate-500">
-                Loading…
-              </div>
-            }
-          >
-            <NewAgreementClient />
-          </Suspense>
+          <div className="mt-4 space-y-4">
+            <AgreementsWorkspaceNav active="create" />
+            <Suspense
+              fallback={
+                <div className="rounded-[12px] border border-slate-200 bg-white p-8 text-sm text-slate-500">
+                  Loading…
+                </div>
+              }
+            >
+              <NewAgreementClient />
+            </Suspense>
+          </div>
         </div>
       </div>
     </AppShell>
