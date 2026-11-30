@@ -752,6 +752,7 @@ export function AppShell({
       if (pathname?.startsWith("/invoices") || pathname === "/analytics" || pathname?.startsWith("/analytics/")) {
         return "/invoices";
       }
+      if (pathname?.startsWith("/agreements")) return "/agreements";
       if (pathname?.startsWith("/settings")) return "/settings";
       if (pathname === "/waitlist" || pathname?.startsWith("/salon-page")) return "/waitlist";
       return null;
@@ -1832,7 +1833,8 @@ function renderNavItem(item: NavItem, ctx: NavRenderCtx) {
     const onParentHub = pathNorm === parentBase;
     const anyChildActive = item.children.some((c) => isOwnerNavChildActive(pathname, searchParams, c.href));
     const parentHubOnlyActive = onParentHub && !anyChildActive;
-    const subOpen = effectiveExpandedOwnerNavGroup === item.href;
+    // Stay open on the section you're in (child active or auto-expanded), not only after a manual toggle.
+    const subOpen = anyChildActive || effectiveExpandedOwnerNavGroup === item.href;
     return (
       <div
         key={item.href}
@@ -1857,7 +1859,11 @@ function renderNavItem(item: NavItem, ctx: NavRenderCtx) {
               }
               return;
             }
-            setExpandedOwnerNavGroup((cur) => (cur === item.href ? null : item.href));
+            // Don't collapse while a child page in this group is active.
+            if (anyChildActive) return;
+            setExpandedOwnerNavGroup((cur) =>
+              (cur ?? effectiveExpandedOwnerNavGroup) === item.href ? null : item.href
+            );
           }}
         >
           <span className="standalone-nav-left">
