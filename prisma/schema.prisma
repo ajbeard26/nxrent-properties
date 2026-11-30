@@ -3475,6 +3475,17 @@ model PropertyUnit {
   type            PropertyUnitType        @default(RESIDENTIAL)
   occupancyStatus PropertyOccupancyStatus @default(VACANT)
   askingRentCents Int                     @default(0)
+  /// Living / leasable area in square feet.
+  squareFeet      Int?
+  /// Bedrooms (0 = studio). Optional for commercial units.
+  bedrooms        Float?
+  bathrooms       Float?
+  /// e.g. "2nd floor", "Ground", "Suite B".
+  floorLabel      String?                 @db.VarChar(80)
+  /// What's included with rent (heat, water, trash, parking, etc.).
+  whatsIncluded   String?                 @db.VarChar(1000)
+  /// Freeform unit notes / listing details.
+  description     String?                 @db.Text
   archivedAt      DateTime?
   createdAt       DateTime                @default(now())
   updatedAt       DateTime                @updatedAt

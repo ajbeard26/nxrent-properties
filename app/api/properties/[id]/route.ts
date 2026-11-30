@@ -45,6 +45,12 @@ export async function GET(req: Request, ctxParams: Ctx) {
           type: true,
           occupancyStatus: true,
           askingRentCents: true,
+          squareFeet: true,
+          bedrooms: true,
+          bathrooms: true,
+          floorLabel: true,
+          whatsIncluded: true,
+          description: true,
           archivedAt: true,
           leases: {
             where: { archivedAt: null },
@@ -158,6 +164,12 @@ export async function GET(req: Request, ctxParams: Ctx) {
           type: u.type,
           occupancyStatus: derivedStatus === "OCCUPIED" ? "OCCUPIED" : u.occupancyStatus,
           askingRentCents: u.askingRentCents,
+          squareFeet: u.squareFeet,
+          bedrooms: u.bedrooms,
+          bathrooms: u.bathrooms,
+          floorLabel: u.floorLabel,
+          whatsIncluded: u.whatsIncluded,
+          description: u.description,
           archivedAt: u.archivedAt?.toISOString() ?? null,
           currentLease: activeLease
             ? {

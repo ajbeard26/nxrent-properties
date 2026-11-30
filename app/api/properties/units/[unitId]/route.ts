@@ -8,6 +8,11 @@ import { limitAuthenticatedRequest } from "@/lib/authenticated-rate-limit";
 import { prisma } from "@/lib/prisma";
 import { recordOwnerWorkspaceAudit } from "@/lib/owner-workspace-audit";
 import { gatePropertiesOwnerApi, noStoreJson } from "@/lib/properties-owner-gate";
+import {
+  parsePropertyUnitDetailsFromBody,
+  PROPERTY_UNIT_DETAIL_SELECT,
+  serializePropertyUnitDetails,
+} from "@/lib/properties-unit-details";
 
 const UNIT_TYPES = ["RESIDENTIAL", "COMMERCIAL", "OTHER"] as const;
 const OCCUPANCY = ["VACANT", "OCCUPIED", "NOTICE"] as const;
@@ -65,6 +70,12 @@ export async function PATCH(req: Request, ctxParams: Ctx) {
       type?: (typeof UNIT_TYPES)[number];
       occupancyStatus?: (typeof OCCUPANCY)[number];
       askingRentCents?: number;
+      squareFeet?: number | null;
+      bedrooms?: number | null;
+      bathrooms?: number | null;
+      floorLabel?: string | null;
+      whatsIncluded?: string | null;
+      description?: string | null;
     } = {};
     if (body.name != null) data.name = asTrimmedString(body.name, "name", { min: 1, max: 120 });
     if (body.type != null) data.type = asEnum(body.type, "type", UNIT_TYPES);
@@ -74,18 +85,12 @@ export async function PATCH(req: Request, ctxParams: Ctx) {
     if (body.askingRentCents != null) {
       data.askingRentCents = Math.max(0, Math.floor(Number(body.askingRentCents)));
     }
+    Object.assign(data, parsePropertyUnitDetailsFromBody(body));
 
     const unit = await prisma.propertyUnit.update({
       where: { id: existing.id },
       data,
-      select: {
-        id: true,
-        name: true,
-        type: true,
-        occupancyStatus: true,
-        askingRentCents: true,
-        archivedAt: true,
-      },
+      select: PROPERTY_UNIT_DETAIL_SELECT,
     });
 
     void recordOwnerWorkspaceAudit(prisma, {
@@ -97,7 +102,14 @@ export async function PATCH(req: Request, ctxParams: Ctx) {
     });
 
     return noStoreJson({
-      unit: { ...unit, archivedAt: unit.archivedAt?.toISOString() ?? null },
+      unit: {
+        id: unit.id,
+        name: unit.name,
+        type: unit.type,
+        occupancyStatus: unit.occupancyStatus,
+        askingRentCents: unit.askingRentCents,
+        ...serializePropertyUnitDetails(unit),
+      },
     });
   } catch (error) {
     if (error instanceof InputValidationError) {

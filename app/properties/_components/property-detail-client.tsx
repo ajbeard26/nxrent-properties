@@ -66,6 +66,12 @@ type Unit = {
   type: string;
   occupancyStatus: string;
   askingRentCents: number;
+  squareFeet: number | null;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  floorLabel: string | null;
+  whatsIncluded: string | null;
+  description: string | null;
   archivedAt: string | null;
   currentLease?: {
     id: string;
@@ -75,6 +81,32 @@ type Unit = {
     endDate: string | null;
   } | null;
   occupants?: UnitOccupant[];
+};
+
+type UnitFormState = {
+  name: string;
+  type: string;
+  occupancyStatus: string;
+  askingRent: string;
+  squareFeet: string;
+  bedrooms: string;
+  bathrooms: string;
+  floorLabel: string;
+  whatsIncluded: string;
+  description: string;
+};
+
+const EMPTY_UNIT_FORM: UnitFormState = {
+  name: "",
+  type: "RESIDENTIAL",
+  occupancyStatus: "VACANT",
+  askingRent: "1500",
+  squareFeet: "",
+  bedrooms: "",
+  bathrooms: "",
+  floorLabel: "",
+  whatsIncluded: "",
+  description: "",
 };
 
 type LeaseTenant = {
@@ -295,6 +327,190 @@ function unitTypeLabel(type: string) {
   return found?.label || type.replace(/_/g, " ");
 }
 
+function formatBedsBaths(bedrooms: number | null, bathrooms: number | null) {
+  const parts: string[] = [];
+  if (bedrooms != null) {
+    parts.push(bedrooms === 0 ? "Studio" : `${trimNum(bedrooms)} bed`);
+  }
+  if (bathrooms != null) {
+    parts.push(`${trimNum(bathrooms)} bath`);
+  }
+  return parts.join(" · ");
+}
+
+function trimNum(n: number) {
+  return Number.isInteger(n) ? String(n) : String(n);
+}
+
+function unitSpecLine(u: Unit) {
+  const parts: string[] = [];
+  if (u.squareFeet != null && u.squareFeet > 0) {
+    parts.push(`${u.squareFeet.toLocaleString()} sq ft`);
+  }
+  const bedsBaths = formatBedsBaths(u.bedrooms, u.bathrooms);
+  if (bedsBaths) parts.push(bedsBaths);
+  if (u.floorLabel?.trim()) parts.push(u.floorLabel.trim());
+  return parts.join(" · ");
+}
+
+function unitFormFromUnit(u: Unit): UnitFormState {
+  return {
+    name: u.name,
+    type: u.type,
+    occupancyStatus: u.occupancyStatus,
+    askingRent: centsToDollarsInput(u.askingRentCents),
+    squareFeet: u.squareFeet != null ? String(u.squareFeet) : "",
+    bedrooms: u.bedrooms != null ? trimNum(u.bedrooms) : "",
+    bathrooms: u.bathrooms != null ? trimNum(u.bathrooms) : "",
+    floorLabel: u.floorLabel || "",
+    whatsIncluded: u.whatsIncluded || "",
+    description: u.description || "",
+  };
+}
+
+function unitDetailsPayload(form: UnitFormState) {
+  return {
+    squareFeet: form.squareFeet.trim() === "" ? null : form.squareFeet.trim(),
+    bedrooms: form.bedrooms.trim() === "" ? null : form.bedrooms.trim(),
+    bathrooms: form.bathrooms.trim() === "" ? null : form.bathrooms.trim(),
+    floorLabel: form.floorLabel.trim() || null,
+    whatsIncluded: form.whatsIncluded.trim() || null,
+    description: form.description.trim() || null,
+  };
+}
+
+function UnitDetailFields({
+  form,
+  onChange,
+  showOccupancy = false,
+}: {
+  form: UnitFormState;
+  onChange: (patch: Partial<UnitFormState>) => void;
+  showOccupancy?: boolean;
+}) {
+  return (
+    <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <label className="block sm:col-span-2 lg:col-span-3">
+        {fieldLabel("Name")}
+        <input
+          className={WORKSPACE_INPUT_CLASS}
+          placeholder="e.g. Upstairs apartment"
+          value={form.name}
+          onChange={(e) => onChange({ name: e.target.value })}
+        />
+      </label>
+      <label className="block">
+        {fieldLabel("Type")}
+        <select
+          className={WORKSPACE_INPUT_CLASS}
+          value={form.type}
+          onChange={(e) => onChange({ type: e.target.value })}
+        >
+          {UNIT_TYPES.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        {fieldLabel("Asking rent ($ / mo)")}
+        <input
+          className={WORKSPACE_INPUT_CLASS}
+          inputMode="decimal"
+          value={form.askingRent}
+          onChange={(e) => onChange({ askingRent: e.target.value })}
+        />
+      </label>
+      {showOccupancy ? (
+        <label className="block">
+          {fieldLabel("Status")}
+          <select
+            className={WORKSPACE_INPUT_CLASS}
+            value={form.occupancyStatus}
+            onChange={(e) => onChange({ occupancyStatus: e.target.value })}
+          >
+            {OCCUPANCY.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <label className="block">
+          {fieldLabel("Floor / suite")}
+          <input
+            className={WORKSPACE_INPUT_CLASS}
+            placeholder="e.g. 2nd floor"
+            value={form.floorLabel}
+            onChange={(e) => onChange({ floorLabel: e.target.value })}
+          />
+        </label>
+      )}
+      <label className="block">
+        {fieldLabel("Square feet")}
+        <input
+          className={WORKSPACE_INPUT_CLASS}
+          inputMode="numeric"
+          placeholder="e.g. 1200"
+          value={form.squareFeet}
+          onChange={(e) => onChange({ squareFeet: e.target.value })}
+        />
+      </label>
+      <label className="block">
+        {fieldLabel("Bedrooms")}
+        <input
+          className={WORKSPACE_INPUT_CLASS}
+          inputMode="decimal"
+          placeholder="0 = studio"
+          value={form.bedrooms}
+          onChange={(e) => onChange({ bedrooms: e.target.value })}
+        />
+      </label>
+      <label className="block">
+        {fieldLabel("Bathrooms")}
+        <input
+          className={WORKSPACE_INPUT_CLASS}
+          inputMode="decimal"
+          placeholder="e.g. 1.5"
+          value={form.bathrooms}
+          onChange={(e) => onChange({ bathrooms: e.target.value })}
+        />
+      </label>
+      {showOccupancy ? (
+        <label className="block">
+          {fieldLabel("Floor / suite")}
+          <input
+            className={WORKSPACE_INPUT_CLASS}
+            placeholder="e.g. 2nd floor"
+            value={form.floorLabel}
+            onChange={(e) => onChange({ floorLabel: e.target.value })}
+          />
+        </label>
+      ) : null}
+      <label className="block sm:col-span-2 lg:col-span-3">
+        {fieldLabel("What's included")}
+        <input
+          className={WORKSPACE_INPUT_CLASS}
+          placeholder="Heat, water, trash, 1 parking space…"
+          value={form.whatsIncluded}
+          onChange={(e) => onChange({ whatsIncluded: e.target.value })}
+        />
+      </label>
+      <label className="block sm:col-span-2 lg:col-span-3">
+        {fieldLabel("Details / notes")}
+        <textarea
+          className={`${WORKSPACE_INPUT_CLASS} min-h-[88px] resize-y`}
+          placeholder="Layout, appliances, access notes, listing copy…"
+          value={form.description}
+          onChange={(e) => onChange({ description: e.target.value })}
+        />
+      </label>
+    </div>
+  );
+}
+
 export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -327,14 +543,8 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [composer, setComposer] = useState<string | null>(null);
   const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
-  const [unitRentDraft, setUnitRentDraft] = useState("");
-
-  const [unitForm, setUnitForm] = useState({
-    name: "",
-    type: "RESIDENTIAL",
-    occupancyStatus: "VACANT",
-    askingRent: "1500",
-  });
+  const [unitForm, setUnitForm] = useState<UnitFormState>(EMPTY_UNIT_FORM);
+  const [unitEditForm, setUnitEditForm] = useState<UnitFormState>(EMPTY_UNIT_FORM);
   const [leaseForm, setLeaseForm] = useState({
     unitId: "",
     tenantIds: [] as string[],
@@ -457,6 +667,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
   }
 
   function openComposer(kind: string) {
+    if (kind === "unit") setUnitForm(EMPTY_UNIT_FORM);
     setComposer(kind);
     setError("");
   }
@@ -475,11 +686,12 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
           type: unitForm.type,
           occupancyStatus: unitForm.occupancyStatus,
           askingRentCents,
+          ...unitDetailsPayload(unitForm),
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Unable to add unit");
-      setUnitForm({ name: "", type: "RESIDENTIAL", occupancyStatus: "VACANT", askingRent: "1500" });
+      setUnitForm(EMPTY_UNIT_FORM);
       setComposer(null);
       flash("Unit added.");
       await load();
@@ -490,30 +702,33 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
     }
   }
 
-  async function updateUnit(
-    unitId: string,
-    patch: { occupancyStatus?: string; askingRent?: string },
-  ): Promise<boolean> {
-    const body: Record<string, unknown> = {};
-    if (patch.occupancyStatus) body.occupancyStatus = patch.occupancyStatus;
-    if (patch.askingRent != null) {
-      const cents = dollarsToCents(patch.askingRent);
-      if (cents == null) {
-        setError("Enter a valid asking rent in dollars.");
-        return false;
-      }
-      body.askingRentCents = cents;
+  async function saveUnitDetails(unitId: string, form: UnitFormState, opts?: { close?: boolean }) {
+    if (!form.name.trim()) {
+      setError("Unit name is required.");
+      return false;
+    }
+    const askingRentCents = dollarsToCents(form.askingRent);
+    if (askingRentCents == null) {
+      setError("Enter a valid asking rent in dollars.");
+      return false;
     }
     setBusy(`unit-${unitId}`);
     try {
       const res = await fetch(`/api/properties/units/${unitId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          name: form.name.trim(),
+          type: form.type,
+          occupancyStatus: form.occupancyStatus,
+          askingRentCents,
+          ...unitDetailsPayload(form),
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Unable to update unit");
-      flash("Unit updated.");
+      flash("Unit details saved.");
+      if (opts?.close !== false) setEditingUnitId(null);
       await load();
       return true;
     } catch (e) {
@@ -1126,42 +1341,15 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
               {tab === "units" ? (
                 <div className="space-y-3">
                   {composer === "unit" ? (
-                    <div className="rounded-[12px] border border-dashed border-slate-300 bg-slate-50/70 p-3">
+                    <div className="rounded-[12px] border border-dashed border-slate-300 bg-slate-50/70 p-4">
                       <p className="text-sm font-semibold text-slate-900">New unit</p>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                        <label className="block sm:col-span-2">
-                          {fieldLabel("Name")}
-                          <input
-                            className={WORKSPACE_INPUT_CLASS}
-                            placeholder="e.g. Upstairs apartment"
-                            value={unitForm.name}
-                            onChange={(e) => setUnitForm((p) => ({ ...p, name: e.target.value }))}
-                          />
-                        </label>
-                        <label className="block">
-                          {fieldLabel("Type")}
-                          <select
-                            className={WORKSPACE_INPUT_CLASS}
-                            value={unitForm.type}
-                            onChange={(e) => setUnitForm((p) => ({ ...p, type: e.target.value }))}
-                          >
-                            {UNIT_TYPES.map((t) => (
-                              <option key={t.value} value={t.value}>
-                                {t.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="block">
-                          {fieldLabel("Asking rent ($ / mo)")}
-                          <input
-                            className={WORKSPACE_INPUT_CLASS}
-                            inputMode="decimal"
-                            value={unitForm.askingRent}
-                            onChange={(e) => setUnitForm((p) => ({ ...p, askingRent: e.target.value }))}
-                          />
-                        </label>
-                      </div>
+                      <p className="mt-0.5 text-sm text-slate-500">
+                        Size, beds/baths, what’s included, and notes are optional — add what you know.
+                      </p>
+                      <UnitDetailFields
+                        form={unitForm}
+                        onChange={(patch) => setUnitForm((p) => ({ ...p, ...patch }))}
+                      />
                       <div className="mt-3 flex gap-2">
                         <button
                           type="button"
@@ -1174,7 +1362,10 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                         <button
                           type="button"
                           className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
-                          onClick={() => setComposer(null)}
+                          onClick={() => {
+                            setComposer(null);
+                            setUnitForm(EMPTY_UNIT_FORM);
+                          }}
                         >
                           Cancel
                         </button>
@@ -1209,6 +1400,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                         const rentShown = leaseActive
                           ? u.currentLease?.agreedRentCents ?? u.askingRentCents
                           : u.askingRentCents;
+                        const specs = unitSpecLine(u);
                         return (
                           <li
                             key={u.id}
@@ -1220,7 +1412,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                                   : "border-slate-200"
                             }`}
                           >
-                            <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+                            <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
                               <div className="flex min-w-0 flex-1 items-start gap-3">
                                 {primary ? (
                                   <div
@@ -1245,16 +1437,34 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                                       {unitTypeLabel(u.type)}
                                     </span>
                                   </div>
+                                  {specs ? (
+                                    <p className="mt-1.5 text-sm font-medium text-slate-700">{specs}</p>
+                                  ) : null}
+                                  {u.whatsIncluded?.trim() ? (
+                                    <p className="mt-1 text-sm text-slate-600">
+                                      <span className="font-medium text-slate-500">Includes </span>
+                                      {u.whatsIncluded.trim()}
+                                    </p>
+                                  ) : null}
+                                  {u.description?.trim() ? (
+                                    <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-slate-500">
+                                      {u.description.trim()}
+                                    </p>
+                                  ) : null}
                                   {who && primary ? (
-                                    <div className="mt-1.5">
+                                    <div className="mt-2">
                                       <p className="text-sm font-medium text-slate-900">{who}</p>
                                       <p className="truncate text-sm text-slate-500">{primary.email}</p>
                                     </div>
-                                  ) : (
+                                  ) : !specs && !u.whatsIncluded?.trim() && !u.description?.trim() ? (
+                                    <p className="mt-1.5 text-sm text-slate-500">
+                                      Ready to lease — edit to add size, what’s included, and notes.
+                                    </p>
+                                  ) : !who ? (
                                     <p className="mt-1.5 text-sm text-slate-500">
                                       Ready to lease — add a tenant lease to fill this unit.
                                     </p>
-                                  )}
+                                  ) : null}
                                 </div>
                               </div>
 
@@ -1313,86 +1523,58 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                                         setEditingUnitId(null);
                                         return;
                                       }
+                                      setUnitEditForm(unitFormFromUnit(u));
                                       setEditingUnitId(u.id);
-                                      setUnitRentDraft(centsToDollarsInput(u.askingRentCents));
                                     }}
                                   >
                                     <Pencil className="h-3.5 w-3.5" aria-hidden />
-                                    {isEditing ? "Done" : "Edit"}
+                                    {isEditing ? "Close" : "Edit details"}
                                   </button>
                                 </div>
                               </div>
                             </div>
 
                             {isEditing ? (
-                              <div className="border-t border-slate-100 bg-slate-50/80 px-4 py-3">
-                                <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
-                                  <label className="block min-w-0">
-                                    {fieldLabel("Asking rent ($ / mo)")}
-                                    <input
-                                      className={WORKSPACE_INPUT_CLASS}
-                                      inputMode="decimal"
-                                      value={unitRentDraft}
-                                      onChange={(e) => setUnitRentDraft(e.target.value)}
-                                      onKeyDown={(e) => {
-                                        if (e.key !== "Enter") return;
-                                        e.preventDefault();
-                                        void (async () => {
-                                          if (await updateUnit(u.id, { askingRent: unitRentDraft })) {
-                                            setEditingUnitId(null);
-                                          }
-                                        })();
-                                      }}
-                                    />
-                                  </label>
-                                  {!leaseActive ? (
-                                    <label className="block sm:w-[9.5rem]">
-                                      {fieldLabel("Status")}
-                                      <select
-                                        className={WORKSPACE_INPUT_CLASS}
-                                        value={u.occupancyStatus}
-                                        disabled={busy === `unit-${u.id}`}
-                                        onChange={(e) =>
-                                          void updateUnit(u.id, { occupancyStatus: e.target.value })
-                                        }
-                                      >
-                                        {OCCUPANCY.map((o) => (
-                                          <option key={o.value} value={o.value}>
-                                            {o.label}
-                                          </option>
-                                        ))}
-                                      </select>
-                                    </label>
-                                  ) : (
-                                    <p className="pb-2 text-xs text-slate-500 sm:max-w-[11rem]">
-                                      Occupancy follows the active lease.
-                                    </p>
-                                  )}
-                                  <div className="flex flex-wrap gap-2">
-                                    <button
-                                      type="button"
-                                      className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
-                                      disabled={busy === `unit-${u.id}`}
-                                      onClick={() => {
-                                        void (async () => {
-                                          if (await updateUnit(u.id, { askingRent: unitRentDraft })) {
-                                            setEditingUnitId(null);
-                                          }
-                                        })();
-                                      }}
-                                    >
-                                      Save rent
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className={WORKSPACE_HUB_BTN_DANGER_COMPACT_CLASS}
-                                      disabled={busy === `unit-${u.id}`}
-                                      onClick={() => void removeUnit(u)}
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                                      Remove
-                                    </button>
-                                  </div>
+                              <div className="border-t border-slate-100 bg-slate-50/80 px-4 py-4">
+                                <p className="text-sm font-semibold text-slate-900">Unit details</p>
+                                <p className="mt-0.5 text-sm text-slate-500">
+                                  Square footage, beds/baths, what’s included, and notes for listings or leases.
+                                </p>
+                                {leaseActive ? (
+                                  <p className="mt-2 text-xs text-slate-500">
+                                    Occupancy follows the active lease. Status in the form is kept for when the lease ends.
+                                  </p>
+                                ) : null}
+                                <UnitDetailFields
+                                  form={unitEditForm}
+                                  showOccupancy={!leaseActive}
+                                  onChange={(patch) => setUnitEditForm((p) => ({ ...p, ...patch }))}
+                                />
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                  <button
+                                    type="button"
+                                    className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
+                                    disabled={busy === `unit-${u.id}`}
+                                    onClick={() => void saveUnitDetails(u.id, unitEditForm)}
+                                  >
+                                    {busy === `unit-${u.id}` ? "Saving…" : "Save details"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+                                    onClick={() => setEditingUnitId(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={WORKSPACE_HUB_BTN_DANGER_COMPACT_CLASS}
+                                    disabled={busy === `unit-${u.id}`}
+                                    onClick={() => void removeUnit(u)}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                                    Remove
+                                  </button>
                                 </div>
                               </div>
                             ) : null}

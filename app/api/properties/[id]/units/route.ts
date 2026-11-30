@@ -8,6 +8,11 @@ import { limitAuthenticatedRequest } from "@/lib/authenticated-rate-limit";
 import { prisma } from "@/lib/prisma";
 import { recordOwnerWorkspaceAudit } from "@/lib/owner-workspace-audit";
 import { gatePropertiesOwnerApi, noStoreJson } from "@/lib/properties-owner-gate";
+import {
+  parsePropertyUnitDetailsFromBody,
+  PROPERTY_UNIT_DETAIL_SELECT,
+  serializePropertyUnitDetails,
+} from "@/lib/properties-unit-details";
 
 const UNIT_TYPES = ["RESIDENTIAL", "COMMERCIAL", "OTHER"] as const;
 const OCCUPANCY = ["VACANT", "OCCUPIED", "NOTICE"] as const;
@@ -48,6 +53,7 @@ export async function POST(req: Request, ctxParams: Ctx) {
     const type = asEnum(body.type, "type", UNIT_TYPES, "RESIDENTIAL");
     const occupancyStatus = asEnum(body.occupancyStatus, "occupancyStatus", OCCUPANCY, "VACANT");
     const askingRentCents = Math.max(0, Math.floor(Number(body.askingRentCents ?? 0)));
+    const details = parsePropertyUnitDetailsFromBody(body);
 
     const unit = await prisma.propertyUnit.create({
       data: {
@@ -57,14 +63,14 @@ export async function POST(req: Request, ctxParams: Ctx) {
         type,
         occupancyStatus,
         askingRentCents,
+        squareFeet: details.squareFeet ?? null,
+        bedrooms: details.bedrooms ?? null,
+        bathrooms: details.bathrooms ?? null,
+        floorLabel: details.floorLabel ?? null,
+        whatsIncluded: details.whatsIncluded ?? null,
+        description: details.description ?? null,
       },
-      select: {
-        id: true,
-        name: true,
-        type: true,
-        occupancyStatus: true,
-        askingRentCents: true,
-      },
+      select: PROPERTY_UNIT_DETAIL_SELECT,
     });
 
     void recordOwnerWorkspaceAudit(prisma, {
@@ -76,7 +82,19 @@ export async function POST(req: Request, ctxParams: Ctx) {
       meta: { propertyId: property.id, name: unit.name },
     });
 
-    return noStoreJson({ unit }, { status: 201 });
+    return noStoreJson(
+      {
+        unit: {
+          id: unit.id,
+          name: unit.name,
+          type: unit.type,
+          occupancyStatus: unit.occupancyStatus,
+          askingRentCents: unit.askingRentCents,
+          ...serializePropertyUnitDetails(unit),
+        },
+      },
+      { status: 201 },
+    );
   } catch (error) {
     if (error instanceof InputValidationError) {
       return noStoreJson({ error: error.message }, { status: error.status });
