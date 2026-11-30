@@ -29,6 +29,8 @@ export type OwnerNavItem = {
   /** Short line under the label (sidebar), same idea as `OwnerNavChild.sub`. */
   sub?: string;
   badge?: string;
+  /** Optional NavIcon name; falls back to href-based mapping in AppShell. */
+  icon?: string;
   children?: OwnerNavChild[];
 };
 

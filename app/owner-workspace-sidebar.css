@@ -53,16 +53,34 @@
   border-top: 1px solid var(--saas-line);
 }
 
-/* Flat icons — no boxed chrome */
+/* Flat icons — no boxed chrome; keep glyph centered with label */
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-left,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-left {
+  align-items: center;
+  gap: 11px;
+}
+
 .owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-icon,
 .renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-icon {
-  width: 18px;
-  height: 18px;
-  min-width: 18px;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
   background: transparent;
   border: none;
   border-radius: 0;
   color: var(--nx-muted, #64748b);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-icon svg,
+.renter-portal-shell.saas-portal .portal-ws-sidebar .standalone-nav-icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 .owner-salon-shell.saas-portal .portal-ws-sidebar .standalone-nav-link,

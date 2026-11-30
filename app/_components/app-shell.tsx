@@ -303,12 +303,21 @@ function NavIcon({ name }: { name: string }) {
       return (
         <svg {...common}>
           <path
-            d="M4 20V9.5L12 4l8 5.5V20"
+            d="M3 20V8l6-4 6 4v12"
             stroke="currentColor"
             strokeWidth="1.8"
             strokeLinejoin="round"
+            strokeLinecap="round"
           />
-          <path d="M9 20v-6h6v6" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+          <path
+            d="M15 20V11l6-3.5V20"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            opacity="0.75"
+          />
+          <path d="M7.5 20v-5h3v5" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
         </svg>
       );
     case "locations":
@@ -434,7 +443,9 @@ function iconNameForHref(href: string) {
   if (href.startsWith("/workspace-suspended")) return "settings";
   if (href.startsWith("/tenants")) return "tenants";
   if (href.startsWith("/locations")) return "locations";
+  if (href.startsWith("/properties/tickets")) return "inbox";
   if (href.startsWith("/properties")) return "properties";
+  if (href.startsWith("/agreements")) return "documents";
   if (href.startsWith("/invoices")) return "payments";
   if (href.startsWith("/documents")) return "documents";
   if (href.startsWith("/waitlist")) return "waitlist";
@@ -470,7 +481,7 @@ const OWNER_PORTAL_SHORTCUTS = [
 ];
 
 const PROPERTIES_PORTAL_SHORTCUTS = [
-  { href: "/properties", label: "Portfolio", icon: "home" as const },
+  { href: "/properties", label: "Portfolio", icon: "properties" as const },
   { href: "/properties/tickets", label: "Tickets", icon: "inbox" as const },
   { href: "/agreements", label: "Agreements", icon: "documents" as const },
   { href: "/notifications", label: "Notifications", icon: "notif" as const },
@@ -1809,7 +1820,7 @@ function renderNavItem(item: NavItem, ctx: NavRenderCtx) {
     setExpandedOwnerNavGroup,
     router,
   } = ctx;
-  const icon = iconNameForHref(item.href);
+  const icon = item.icon?.trim() || iconNameForHref(item.href);
 
   if (item.children?.length) {
     const parentBase = normalizeNavPath(item.href.split("?")[0]);
