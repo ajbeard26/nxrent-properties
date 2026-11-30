@@ -23,51 +23,63 @@ if (isProd) {
   });
 }
 
-/** Default 1 for 2–4GB VPS; raise via NXRENT_BUILD_CPUS on larger hosts. */
-const buildCpus = Number(process.env.NXRENT_BUILD_CPUS ?? "1");
+/** Properties app is smaller than salon — default 2 workers when unset. Override with NXRENT_BUILD_CPUS. */
+const buildCpus = Number(process.env.NXRENT_BUILD_CPUS ?? "2");
 /**
  * Custom webpack (cache off) disables Next’s auto worker — keep worker off by default so
- * parent + child don’t fight for ~2GB RAM. Set NXRENT_WEBPACK_BUILD_WORKER=1 only with swap.
+ * parent + child don’t fight for RAM. Set NXRENT_WEBPACK_BUILD_WORKER=1 only with swap.
  */
 const webpackBuildWorker = process.env.NXRENT_WEBPACK_BUILD_WORKER === "1";
-/** Default on: drop webpack module cache to cut peak RAM (slower rebuilds). Set NXRENT_WEBPACK_CACHE=1 to keep cache. */
+/** Default on: drop webpack module cache to cut peak RAM. Set NXRENT_WEBPACK_CACHE=1 to keep cache. */
 const keepWebpackCache = process.env.NXRENT_WEBPACK_CACHE === "1";
+/** Skip Next’s in-build tsc (use `npm run typecheck` separately). Speeds VPS deploys. */
+const skipTsBuild = process.env.NXRENT_SKIP_TS_BUILD === "1";
 
 const nextConfig: NextConfig = {
-  // PDFKit loads Helvetica.afm from its package dir; bundling breaks those paths.
-  serverExternalPackages: ["pdfkit"],
+  serverExternalPackages: ["pdfkit", "tesseract.js"],
   devIndicators: false,
   productionBrowserSourceMaps: false,
-  // Prerender source maps add memory after compile; off for small VPS deploys.
   enablePrerenderSourceMaps: false,
-  // Former /home2 redesign preview — keep permanent redirects after removing stub pages.
-  async redirects() {
-    return [
-      { source: "/home2", destination: "/", permanent: true },
-      { source: "/home2/features", destination: "/features", permanent: true },
-      { source: "/home2/industries", destination: "/industries", permanent: true },
-      { source: "/home2/pricing", destination: "/pricing", permanent: true },
-    ];
+  ...(skipTsBuild ? { typescript: { ignoreBuildErrors: true } } : {}),
+  // Shrink NFT work — biggest leftover time after compile on this host.
+  outputFileTracingExcludes: {
+    "*": [
+      "./node_modules/typescript/**/*",
+      "./node_modules/@types/**/*",
+      "./node_modules/eslint/**/*",
+      "./node_modules/eslint-*/**/*",
+      "./node_modules/@eslint/**/*",
+      "./node_modules/tesseract.js-core/**/*",
+      "./node_modules/@tesseract.js-data/**/*",
+      "./node_modules/webpack/**/*",
+      "./node_modules/next/dist/compiled/**/*.map",
+      "./docs/**/*",
+      "./scripts/**/*",
+      "./.git/**/*",
+    ],
+    "next-server": [
+      "./node_modules/typescript/**/*",
+      "./node_modules/@types/**/*",
+      "./node_modules/tesseract.js-core/**/*",
+      "./node_modules/@tesseract.js-data/**/*",
+    ],
   },
   experimental: isProd
     ? {
-        // Lower peak webpack memory on small VPS hosts (see nextjs.org/docs/app/guides/memory-usage).
         webpackMemoryOptimizations: true,
         webpackBuildWorker,
-        cpus: Number.isFinite(buildCpus) && buildCpus > 0 ? buildCpus : 1,
+        cpus: Number.isFinite(buildCpus) && buildCpus > 0 ? buildCpus : 2,
         serverSourceMaps: false,
+        // Requires webpackBuildWorker=1 — leave off by default on small VPS.
+        parallelServerBuildTraces: webpackBuildWorker && process.env.NXRENT_PARALLEL_TRACES !== "0",
+        parallelServerCompiles: webpackBuildWorker && process.env.NXRENT_PARALLEL_COMPILES === "1",
       }
     : undefined,
   webpack: (config, { dev }) => {
     if (!dev && !keepWebpackCache) {
-      // Disk/memory webpack cache is a common OOM amplifier on 2–4GB hosts.
       config.cache = false;
     }
     return config;
-  },
-  outputFileTracingIncludes: {
-    "/api/tenant-documents": ["./storage/tenant-documents/**/*"],
-    "/api/tenant-documents/[id]": ["./storage/tenant-documents/**/*"],
   },
   async headers() {
     return [

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "dev:webpack": "next dev --webpack",
-    "build": "node scripts/ensure-next-proxy-only.mjs && prisma generate && node scripts/run-next-build.mjs",
+    "build": "node scripts/ensure-next-proxy-only.mjs && node scripts/prisma-generate-if-needed.mjs && node scripts/run-next-build.mjs",
+    "build:full": "node scripts/ensure-next-proxy-only.mjs && prisma generate && NXRENT_SKIP_TS_BUILD=0 node scripts/run-next-build.mjs",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",

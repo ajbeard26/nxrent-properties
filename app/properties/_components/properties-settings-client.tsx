@@ -244,19 +244,20 @@ export function PropertiesSettingsClient() {
     await load();
   }
 
-  async function revokeKey(keyId: string) {
-    if (!window.confirm("Revoke this API key?")) return;
+  async function deleteKey(keyId: string) {
+    if (!window.confirm("Delete this API key permanently? It will stop working immediately.")) return;
+    setError("");
     const res = await fetch("/api/properties/settings/api-keys", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "revoke", keyId }),
+      body: JSON.stringify({ action: "delete", keyId }),
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(json.error || "Unable to revoke key");
+      setError(json.error || "Unable to delete key");
       return;
     }
-    setMessage("API key revoked.");
+    setMessage("API key deleted.");
     await load();
   }
 
@@ -549,9 +550,9 @@ export function PropertiesSettingsClient() {
                           <button
                             type="button"
                             className={WORKSPACE_HUB_BTN_DANGER_COMPACT_CLASS}
-                            onClick={() => void revokeKey(key.id)}
+                            onClick={() => void deleteKey(key.id)}
                           >
-                            Revoke
+                            Delete
                           </button>
                         </div>
                       </li>
@@ -568,12 +569,21 @@ export function PropertiesSettingsClient() {
                       {revokedKeys.map((key) => (
                         <li
                           key={key.id}
-                          className="flex items-center justify-between gap-2 rounded-[10px] border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500"
                         >
                           <span>
                             {key.name} · <code>{key.keyPrefix}…</code>
                           </span>
-                          <span className={WORKSPACE_BADGE_NEUTRAL_CLASS}>Revoked</span>
+                          <div className="flex items-center gap-2">
+                            <span className={WORKSPACE_BADGE_NEUTRAL_CLASS}>Revoked</span>
+                            <button
+                              type="button"
+                              className={WORKSPACE_HUB_BTN_DANGER_COMPACT_CLASS}
+                              onClick={() => void deleteKey(key.id)}
+                            >
+                              Delete
+                            </button>
+                          </div>
                         </li>
                       ))}
                     </ul>

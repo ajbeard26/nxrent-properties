@@ -60,6 +60,14 @@ export async function revokePropertyApiKey(opts: { ownerId: string; keyId: strin
   return result.count === 1;
 }
 
+/** Permanently remove an API key row (active or revoked). */
+export async function deletePropertyApiKey(opts: { ownerId: string; keyId: string }): Promise<boolean> {
+  const result = await prisma.propertyApiKey.deleteMany({
+    where: { id: opts.keyId, ownerId: opts.ownerId },
+  });
+  return result.count === 1;
+}
+
 export type PropertyApiKeyAuth = {
   ownerId: string;
   keyId: string;

@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { recordOwnerWorkspaceAudit } from "@/lib/owner-workspace-audit";
 import {
   createPropertyApiKey,
+  deletePropertyApiKey,
   revokePropertyApiKey,
   rotatePropertyApiKey,
 } from "@/lib/properties-api-keys";
@@ -93,6 +94,20 @@ export async function POST(req: Request) {
         ownerId: ctx.ownerId,
         actorUserId: ctx.actorUserId,
         action: "properties.api_key.revoked",
+        targetType: "propertyApiKey",
+        targetId: keyId,
+      });
+      return noStoreJson({ ok: true });
+    }
+
+    if (action === "delete") {
+      const keyId = asTrimmedString(body.keyId, "keyId", { min: 1, max: 80 });
+      const ok = await deletePropertyApiKey({ ownerId: ctx.ownerId, keyId });
+      if (!ok) return noStoreJson({ error: "API key not found" }, { status: 404 });
+      void recordOwnerWorkspaceAudit(prisma, {
+        ownerId: ctx.ownerId,
+        actorUserId: ctx.actorUserId,
+        action: "properties.api_key.deleted",
         targetType: "propertyApiKey",
         targetId: keyId,
       });
