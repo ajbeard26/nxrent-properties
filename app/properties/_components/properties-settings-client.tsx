@@ -88,6 +88,8 @@ export function PropertiesSettingsClient() {
   const [keyName, setKeyName] = useState("AMLMH");
   const [form, setForm] = useState({
     portalDisplayName: "",
+    portalUrl: "",
+    tenantSignInUrl: "",
     noticeSenderName: "",
     noticeFromAddress: "",
     replyToAddress: "",
@@ -122,10 +124,13 @@ export function PropertiesSettingsClient() {
       return;
     }
     setSettings(json.settings);
-    setRecommended(json.recommended || null);
+    const rec = (json.recommended || null) as RecommendedPortal | null;
+    setRecommended(rec);
     setApiKeys(json.apiKeys || []);
     setForm({
       portalDisplayName: json.settings?.portalDisplayName || "",
+      portalUrl: json.settings?.portalUrl || rec?.portalUrl || "",
+      tenantSignInUrl: json.settings?.tenantSignInUrl || rec?.tenantSignInUrl || "",
       noticeSenderName: json.settings?.noticeSenderName || "",
       noticeFromAddress: json.settings?.noticeFromAddress || "",
       replyToAddress: json.settings?.replyToAddress || "",
@@ -181,16 +186,10 @@ export function PropertiesSettingsClient() {
     setError("");
     setMessage("");
     try {
-      const fixedPortalUrl = recommended?.portalUrl || "https://p.nxrent.com";
-      const fixedSignInUrl = recommended?.tenantSignInUrl || "https://p.nxrent.com/tenant/login";
       const res = await fetch("/api/properties/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          portalUrl: fixedPortalUrl,
-          tenantSignInUrl: fixedSignInUrl,
-        }),
+        body: JSON.stringify(form),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Unable to save");
@@ -303,9 +302,6 @@ export function PropertiesSettingsClient() {
         ? WORKSPACE_BADGE_WARNING_CLASS
         : WORKSPACE_BADGE_NEUTRAL_CLASS;
 
-  const portalUrl = recommended?.portalUrl || settings?.portalUrl || "https://p.nxrent.com";
-  const tenantSignInUrl =
-    recommended?.tenantSignInUrl || settings?.tenantSignInUrl || "https://p.nxrent.com/tenant/login";
   const activeKeys = apiKeys.filter((k) => !k.revokedAt);
   const revokedKeys = apiKeys.filter((k) => k.revokedAt);
 
@@ -314,7 +310,7 @@ export function PropertiesSettingsClient() {
       ? "Create and rotate API keys for AMLMH (A&M Landmark Holdings)."
       : activeTab === "admin"
         ? "Product features for this Properties host."
-        : "Display name, notice sender, and fixed tenant portal URLs.";
+        : "Display name, portal URLs, notice sender, and From address for AMLMH.";
 
   return (
     <AppShell
@@ -360,30 +356,44 @@ export function PropertiesSettingsClient() {
             <section className={`${WORKSPACE_PANEL_CLASS} ${WORKSPACE_PANEL_PAD_CLASS}`}>
               <h2 className="text-sm font-semibold text-slate-900">Tenant portal</h2>
               <p className="mt-1 text-sm text-slate-500">
-                Residents always sign in on the fixed Properties host below.
+                Set AMLMH portal URLs and notice email. Use the API tab for the server key.
               </p>
 
-              <div className="mt-3 rounded-[10px] border border-slate-200 bg-slate-50/80 px-3 py-3 text-sm">
-                <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                  Fixed portal
-                </p>
-                <p className="mt-1 font-semibold text-slate-900">
-                  {recommended?.label || "NXRENT Properties portal"}
-                </p>
-                <p className="mt-0.5 break-all text-xs text-slate-600">{tenantSignInUrl}</p>
-                <p className="mt-0.5 break-all text-xs text-slate-500">{portalUrl}</p>
-              </div>
+              {recommended ? (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-blue-200 bg-blue-50/80 px-3 py-2.5 text-sm text-blue-900">
+                  <div>
+                    <p className="font-semibold">{recommended.label}</p>
+                    <p className="text-xs text-blue-800/80">{recommended.tenantSignInUrl}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
+                    onClick={() => {
+                      setForm((prev) => ({
+                        ...prev,
+                        portalUrl: recommended.portalUrl,
+                        tenantSignInUrl: recommended.tenantSignInUrl,
+                      }));
+                      setMessage("Filled p.nxrent.com URLs — click Save portal, or edit for amlmh.com.");
+                    }}
+                  >
+                    Use p.nxrent.com
+                  </button>
+                </div>
+              ) : null}
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {(
                   [
                     ["portalDisplayName", "Display name", "A&M Landmark Holdings"],
-                    ["noticeSenderName", "Notice sender name", ""],
-                    ["noticeFromAddress", "Verified From address", "notices@yourdomain.com"],
-                    ["replyToAddress", "Reply-to address", ""],
+                    ["portalUrl", "Portal URL", "https://amlmh.com"],
+                    ["tenantSignInUrl", "Tenant sign-in URL", "https://amlmh.com/tenant/login"],
+                    ["noticeSenderName", "Notice sender name", "A&M Landmark Holdings"],
+                    ["noticeFromAddress", "Verified From address", "notices@amlmh.com"],
+                    ["replyToAddress", "Reply-to address", "leasing@amlmh.com"],
                   ] as const
                 ).map(([key, label, placeholder]) => (
-                  <label key={key} className="block">
+                  <label key={key} className="block sm:col-span-1">
                     <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
                       {label}
                     </span>
@@ -391,7 +401,7 @@ export function PropertiesSettingsClient() {
                       className={WORKSPACE_INPUT_CLASS}
                       value={form[key]}
                       onChange={(e) => setForm((prev) => ({ ...prev, [key]: e.target.value }))}
-                      placeholder={placeholder || undefined}
+                      placeholder={placeholder}
                     />
                   </label>
                 ))}

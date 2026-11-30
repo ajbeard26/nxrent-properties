@@ -36,18 +36,20 @@ Point DNS for `p.nxrent.com` at the same app deployment; middleware allows only 
 
 ## Workspace owner setup
 
-1. Open **https://p.nxrent.com/owner/login** (Properties must already be enabled), then **Settings**.
-2. Enter portal display name, portal URL, tenant sign-in URL, From address, reply-to.
-3. **Save settings**, then **Send test email** (marks From verified when SMTP accepts it; sandbox-friendly in development).
-4. **Create key** for the AMLMH server. Copy the secret once.
-5. Run **API connection check**.
+1. Open **https://p.nxrent.com/owner/login** (Properties must already be enabled), then **Admin → Settings → Portal**.
+2. Enter portal display name, portal URL, tenant sign-in URL, From address, reply-to (AMLMH or p.nxrent.com).
+3. **Save portal**, then **Send test email** (marks From verified when SMTP accepts it; sandbox-friendly in development).
+4. Open the **API** tab → **Create key** for the AMLMH server. Copy the secret once.
+5. Run **Connection check**.
 
-Example values:
+Example values (AMLMH tenant site):
 
 - Display name: `A&M Landmark Holdings`
-- Portal URL: `https://p.nxrent.com`
-- Tenant sign-in URL: `https://p.nxrent.com/tenant/login`
-- From: `notices@yourdomain.com`
+- Portal URL: `https://amlmh.com`
+- Tenant sign-in URL: `https://amlmh.com/tenant/login`
+- From: `notices@amlmh.com`
+
+Or use the **Use p.nxrent.com** helper for first-party portal URLs on this host.
 
 ## Auth model
 
