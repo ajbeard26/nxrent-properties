@@ -265,6 +265,33 @@ function balanceBadge(cents: number) {
   return WORKSPACE_BADGE_SUCCESS_CLASS;
 }
 
+function formatLeaseDate(iso: string | null | undefined) {
+  if (!iso) return null;
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+function dueDayLabel(day: number) {
+  const n = Math.max(1, Math.min(31, Math.floor(day)));
+  const suffix =
+    n % 10 === 1 && n % 100 !== 11
+      ? "st"
+      : n % 10 === 2 && n % 100 !== 12
+        ? "nd"
+        : n % 10 === 3 && n % 100 !== 13
+          ? "rd"
+          : "th";
+  return `${n}${suffix}`;
+}
+
+function agreementLabel(status: string) {
+  if (status === "COMPLETED") return "Signed";
+  if (status === "DRAFT") return "Agreement draft";
+  if (status === "AWAITING" || status === "PARTIAL") return "Awaiting signature";
+  return status.replace(/_/g, " ");
+}
+
 function accessBadge(status: string | undefined) {
   if (status === "ready") return WORKSPACE_BADGE_SUCCESS_CLASS;
   if (status === "invite_pending") return WORKSPACE_BADGE_WARNING_CLASS;
@@ -1766,14 +1793,13 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
               {tab === "leases" ? (
                 <div className="space-y-3">
                   {composer === "lease" ? (
-                    <div className="rounded-[12px] border border-dashed border-slate-300 bg-slate-50/70 p-3">
+                    <div className="rounded-[12px] border border-dashed border-slate-300 bg-slate-50/70 p-4">
                       <p className="text-sm font-semibold text-slate-900">New lease</p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Attach tenants now and we’ll open NXRENT’s built-in lease agreement next for
-                        e-signature.
+                      <p className="mt-0.5 text-sm text-slate-500">
+                        Pick a unit and tenants. You can send the e-sign agreement right after create.
                       </p>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                        <label className="block">
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <label className="block sm:col-span-2 lg:col-span-1">
                           {fieldLabel("Unit")}
                           <select
                             className={WORKSPACE_INPUT_CLASS}
@@ -1789,11 +1815,15 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                             }}
                           >
                             <option value="">Select unit</option>
-                            {activeUnits.map((u) => (
-                              <option key={u.id} value={u.id}>
-                                {u.name} · ask {formatPropertyMoney(u.askingRentCents)}
-                              </option>
-                            ))}
+                            {activeUnits.map((u) => {
+                              const specs = unitSpecLine(u);
+                              return (
+                                <option key={u.id} value={u.id}>
+                                  {u.name} · ask {formatPropertyMoney(u.askingRentCents)}
+                                  {specs ? ` · ${specs}` : ""}
+                                </option>
+                              );
+                            })}
                           </select>
                         </label>
                         <label className="block">
@@ -1806,6 +1836,20 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                           />
                         </label>
                         <label className="block">
+                          {fieldLabel("Rent due day")}
+                          <select
+                            className={WORKSPACE_INPUT_CLASS}
+                            value={leaseForm.dueDay}
+                            onChange={(e) => setLeaseForm((p) => ({ ...p, dueDay: e.target.value }))}
+                          >
+                            {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
+                              <option key={d} value={String(d)}>
+                                {dueDayLabel(d)} of each month
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="block">
                           {fieldLabel("Start date")}
                           <input
                             className={WORKSPACE_INPUT_CLASS}
@@ -1815,25 +1859,36 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                           />
                         </label>
                         <label className="block">
-                          {fieldLabel("Due day")}
+                          {fieldLabel("End date (optional)")}
+                          <input
+                            className={WORKSPACE_INPUT_CLASS}
+                            type="date"
+                            value={leaseForm.endDate}
+                            onChange={(e) => setLeaseForm((p) => ({ ...p, endDate: e.target.value }))}
+                          />
+                        </label>
+                        <label className="block">
+                          {fieldLabel("Starting status")}
                           <select
                             className={WORKSPACE_INPUT_CLASS}
-                            value={leaseForm.dueDay}
-                            onChange={(e) => setLeaseForm((p) => ({ ...p, dueDay: e.target.value }))}
+                            value={leaseForm.status}
+                            onChange={(e) => setLeaseForm((p) => ({ ...p, status: e.target.value }))}
                           >
-                            {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
-                              <option key={d} value={String(d)}>
-                                {d}
+                            {LEASE_STATUSES.map((s) => (
+                              <option key={s.value} value={s.value}>
+                                {s.label}
                               </option>
                             ))}
                           </select>
                         </label>
-                        <div className="sm:col-span-2">
-                          {fieldLabel("Tenants")}
+                        <div className="sm:col-span-2 lg:col-span-3">
+                          {fieldLabel("Tenants on this lease")}
                           {tenants.length === 0 ? (
-                            <p className="text-xs text-slate-500">Add a tenant first, then attach them here.</p>
+                            <p className="mt-1 text-sm text-slate-500">
+                              Add a tenant on the Tenants tab, then attach them here.
+                            </p>
                           ) : (
-                            <div className="mt-1 flex flex-wrap gap-2">
+                            <div className="mt-1.5 flex flex-wrap gap-2">
                               {tenants.map((t) => {
                                 const on = leaseForm.tenantIds.includes(t.id);
                                 return (
@@ -1855,7 +1910,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                           )}
                         </div>
                       </div>
-                      <div className="mt-3 flex gap-2">
+                      <div className="mt-4 flex flex-wrap gap-2">
                         <button
                           type="button"
                           className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
@@ -1903,12 +1958,24 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                         const primary = tenantRows[0]?.tenant || null;
                         const names = tenantRows.map((t) => t.tenant.name).filter(Boolean);
                         const agreement = l.agreement || null;
+                        const unit = activeUnits.find((u) => u.id === l.unitId) || null;
+                        const specs = unit ? unitSpecLine(unit) : "";
+                        const started = formatLeaseDate(l.startDate);
+                        const ends = formatLeaseDate(l.endDate);
+                        const borderTone =
+                          l.status === "ACTIVE"
+                            ? "border-emerald-200/80"
+                            : l.status === "DRAFT"
+                              ? "border-sky-200/80"
+                              : l.status === "ENDED"
+                                ? "border-amber-200/80"
+                                : "border-slate-200";
                         return (
                           <li
                             key={l.id}
-                            className="overflow-hidden rounded-[12px] border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                            className={`overflow-hidden rounded-[12px] border bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${borderTone}`}
                           >
-                            <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+                            <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
                               <div className="flex min-w-0 flex-1 items-start gap-3">
                                 {primary ? (
                                   <div
@@ -1925,7 +1992,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                                     <ScrollText className="h-4 w-4" />
                                   </div>
                                 )}
-                                <div className="min-w-0">
+                                <div className="min-w-0 flex-1">
                                   <div className="flex flex-wrap items-center gap-2">
                                     <h3 className="text-base font-semibold text-slate-900">{l.unitName}</h3>
                                     <span className={leaseStatusBadge(l.status)}>
@@ -1933,37 +2000,88 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                                     </span>
                                     {agreement ? (
                                       <span className={agreementStatusBadge(agreement.status)}>
-                                        {agreement.status === "COMPLETED"
-                                          ? "Signed"
-                                          : agreement.status === "DRAFT"
-                                            ? "Agreement draft"
-                                            : "Awaiting signature"}
+                                        {agreementLabel(agreement.status)}
                                       </span>
                                     ) : (
-                                      <span className={WORKSPACE_BADGE_NEUTRAL_CLASS}>No agreement</span>
+                                      <span className={WORKSPACE_BADGE_WARNING_CLASS}>Needs agreement</span>
                                     )}
                                   </div>
-                                  <p className="mt-1.5 text-sm font-medium text-slate-900">
-                                    {names.length ? names.join(", ") : "No tenants attached"}
-                                  </p>
-                                  <p className="mt-0.5 text-sm text-slate-500">
-                                    {formatPropertyMoney(l.agreedRentCents)}/mo · due day {l.dueDay} ·
-                                    started {l.startDate}
-                                    {l.endDate ? ` · ends ${l.endDate}` : ""}
-                                  </p>
-                                  <p className="mt-1">
-                                    <span className={balanceBadge(l.balanceCents)}>
-                                      Balance {formatPropertyMoney(l.balanceCents)}
-                                    </span>
-                                  </p>
+                                  {specs ? (
+                                    <p className="mt-1 text-sm font-medium text-slate-700">{specs}</p>
+                                  ) : null}
+                                  {unit?.whatsIncluded?.trim() ? (
+                                    <p className="mt-1 text-sm text-slate-600">
+                                      <span className="font-medium text-slate-500">Includes </span>
+                                      {unit.whatsIncluded.trim()}
+                                    </p>
+                                  ) : null}
+                                  <div className="mt-2">
+                                    <p className="text-sm font-medium text-slate-900">
+                                      {names.length ? names.join(", ") : "No tenants attached"}
+                                    </p>
+                                    {primary?.email ? (
+                                      <p className="truncate text-sm text-slate-500">{primary.email}</p>
+                                    ) : null}
+                                  </div>
+
+                                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                    <div className="rounded-[10px] border border-slate-200/90 bg-slate-50/80 px-2.5 py-2">
+                                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                                        Rent
+                                      </p>
+                                      <p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">
+                                        {formatPropertyMoney(l.agreedRentCents)}
+                                        <span className="font-medium text-slate-500">/mo</span>
+                                      </p>
+                                    </div>
+                                    <div className="rounded-[10px] border border-slate-200/90 bg-slate-50/80 px-2.5 py-2">
+                                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                                        Due
+                                      </p>
+                                      <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                                        {dueDayLabel(l.dueDay)}
+                                      </p>
+                                    </div>
+                                    <div className="rounded-[10px] border border-slate-200/90 bg-slate-50/80 px-2.5 py-2">
+                                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                                        Started
+                                      </p>
+                                      <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                                        {started || "—"}
+                                      </p>
+                                    </div>
+                                    <div className="rounded-[10px] border border-slate-200/90 bg-slate-50/80 px-2.5 py-2">
+                                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                                        {ends ? "Ends" : "Balance"}
+                                      </p>
+                                      <p
+                                        className={`mt-0.5 text-sm font-semibold tabular-nums ${
+                                          ends
+                                            ? "text-slate-900"
+                                            : l.balanceCents > 0
+                                              ? "text-rose-700"
+                                              : "text-slate-900"
+                                        }`}
+                                      >
+                                        {ends ? ends : formatPropertyMoney(l.balanceCents)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  {ends ? (
+                                    <p className="mt-2">
+                                      <span className={balanceBadge(l.balanceCents)}>
+                                        Balance {formatPropertyMoney(l.balanceCents)}
+                                      </span>
+                                    </p>
+                                  ) : null}
                                 </div>
                               </div>
 
-                              <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+                              <div className="flex shrink-0 flex-col gap-2 sm:w-[11.5rem] sm:items-stretch">
                                 {agreement ? (
                                   <Link
                                     href={`/agreements/${agreement.id}`}
-                                    className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
+                                    className={`${WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS} justify-center`}
                                   >
                                     <FileSignature className="h-3.5 w-3.5" aria-hidden />
                                     Open agreement
@@ -1971,19 +2089,20 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                                 ) : (
                                   <Link
                                     href={`/agreements/new?propertyLeaseId=${encodeURIComponent(l.id)}`}
-                                    className={
+                                    className={`${
                                       names.length
                                         ? WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS
                                         : WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS
-                                    }
+                                    } justify-center`}
                                   >
                                     <FileSignature className="h-3.5 w-3.5" aria-hidden />
                                     Create agreement
                                   </Link>
                                 )}
-                                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                                <label className="block">
+                                  <span className="sr-only">Lease status</span>
                                   <select
-                                    className={`${WORKSPACE_INPUT_CLASS} !h-9 w-[7.5rem]`}
+                                    className={WORKSPACE_INPUT_CLASS}
                                     value={l.status}
                                     disabled={busy === `lease-${l.id}`}
                                     onChange={(e) => void setLeaseStatus(l.id, e.target.value)}
@@ -1995,29 +2114,37 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                                       </option>
                                     ))}
                                   </select>
+                                </label>
+                                <div className="flex flex-wrap gap-2 sm:flex-col sm:items-stretch">
                                   <button
                                     type="button"
-                                    className={WORKSPACE_HUB_BTN_GHOST_CLASS}
+                                    className={`${WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS} justify-center`}
                                     onClick={() => {
                                       setTab("money");
                                       setLedgerForm((p) => ({ ...p, leaseId: l.id }));
                                       openComposer("ledger");
                                     }}
                                   >
+                                    <Receipt className="h-3.5 w-3.5" aria-hidden />
                                     Ledger
                                   </button>
                                   <button
                                     type="button"
-                                    className={WORKSPACE_HUB_BTN_GHOST_CLASS}
+                                    className={`${WORKSPACE_HUB_BTN_DANGER_COMPACT_CLASS} justify-center`}
                                     disabled={busy === `lease-${l.id}`}
                                     onClick={() => void removeLease(l)}
                                   >
-                                    <Trash2 className="h-3.5 w-3.5 text-rose-600" aria-hidden />
-                                    <span className="text-rose-700">Remove</span>
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                                    Remove
                                   </button>
                                 </div>
                               </div>
                             </div>
+                            {!agreement && names.length > 0 ? (
+                              <div className="border-t border-amber-100 bg-amber-50/70 px-4 py-2.5 text-sm text-amber-950">
+                                No signed agreement yet — create one to send for e-signature.
+                              </div>
+                            ) : null}
                           </li>
                         );
                       })}
