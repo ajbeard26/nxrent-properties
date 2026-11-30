@@ -9,8 +9,6 @@ export const PROPERTIES_PORTAL_OWNER_NAV: OwnerNavItem[] = [
     children: [
       { href: "/properties", label: "Buildings", sub: "Units & leases" },
       { href: "/properties/tickets", label: "Tickets", sub: "Resident requests" },
-      { href: "/properties/settings", label: "Portal", sub: "URLs & notices" },
-      { href: "/properties/settings?tab=api", label: "API · AMLMH", sub: "Integration keys" },
     ],
   },
   {

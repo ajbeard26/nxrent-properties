@@ -53,7 +53,7 @@ function isOwnerNavChildActive(pathname: string, searchParams: { get: (key: stri
   }
   const curTab = searchParams.get("tab");
   if (q === -1) {
-    // Default settings hub — not active when a named tab (api/admin) is open.
+    // Default settings hub — not active when Admin tab is open.
     if (childPath === "/properties/settings") {
       return curTab == null || curTab === "" || curTab === "portal";
     }

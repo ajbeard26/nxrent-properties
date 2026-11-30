@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Copy, FileSignature, KeyRound, Plug, Check } from "lucide-react";
+import { FileSignature } from "lucide-react";
 import { AppShell } from "@/app/_components/app-shell";
 import { WorkspaceHubHeader } from "@/app/_components/workspace-hub-header";
 import { WorkspaceHubChromeShell } from "@/app/_components/workspace-hub-primitives";
@@ -11,8 +11,6 @@ import {
   WORKSPACE_BADGE_NEUTRAL_CLASS,
   WORKSPACE_BADGE_SUCCESS_CLASS,
   WORKSPACE_BADGE_WARNING_CLASS,
-  WORKSPACE_EMPTY_STATE_CLASS,
-  WORKSPACE_HUB_BTN_DANGER_COMPACT_CLASS,
   WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS,
   WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS,
   WORKSPACE_HUB_PAGE_CLASS,
@@ -21,7 +19,7 @@ import {
   WORKSPACE_PANEL_PAD_CLASS,
 } from "@/lib/workspace-ui";
 
-type SettingsTab = "portal" | "api" | "admin";
+type SettingsTab = "portal" | "admin";
 
 type FeatureFlags = {
   agreements: {
@@ -44,15 +42,6 @@ type Settings = {
   portalConnectedAt: string | null;
 };
 
-type ApiKey = {
-  id: string;
-  name: string;
-  keyPrefix: string;
-  lastUsedAt: string | null;
-  revokedAt: string | null;
-  createdAt: string;
-};
-
 type RecommendedPortal = {
   portalUrl: string;
   tenantSignInUrl: string;
@@ -62,13 +51,11 @@ type RecommendedPortal = {
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "portal", label: "Portal" },
-  { id: "api", label: "API · AMLMH" },
   { id: "admin", label: "Admin" },
 ];
 
 function parseTab(raw: string | null): SettingsTab {
-  if (raw === "api" || raw === "admin" || raw === "portal") return raw;
-  if (raw === "product") return "admin";
+  if (raw === "admin" || raw === "product") return "admin";
   return "portal";
 }
 
@@ -79,17 +66,11 @@ export function PropertiesSettingsClient() {
 
   const [settings, setSettings] = useState<Settings | null>(null);
   const [recommended, setRecommended] = useState<RecommendedPortal | null>(null);
-  const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [secretOnce, setSecretOnce] = useState("");
-  const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [keyName, setKeyName] = useState("AMLMH portal");
   const [form, setForm] = useState({
     portalDisplayName: "",
-    portalUrl: "",
-    tenantSignInUrl: "",
     noticeSenderName: "",
     noticeFromAddress: "",
     replyToAddress: "",
@@ -125,12 +106,8 @@ export function PropertiesSettingsClient() {
     }
     setSettings(json.settings);
     setRecommended(json.recommended || null);
-    setApiKeys(json.apiKeys || []);
-    const rec = json.recommended as RecommendedPortal | undefined;
     setForm({
       portalDisplayName: json.settings?.portalDisplayName || "",
-      portalUrl: json.settings?.portalUrl || rec?.portalUrl || "",
-      tenantSignInUrl: json.settings?.tenantSignInUrl || rec?.tenantSignInUrl || "",
       noticeSenderName: json.settings?.noticeSenderName || "",
       noticeFromAddress: json.settings?.noticeFromAddress || "",
       replyToAddress: json.settings?.replyToAddress || "",
@@ -186,10 +163,16 @@ export function PropertiesSettingsClient() {
     setError("");
     setMessage("");
     try {
+      const fixedPortalUrl = recommended?.portalUrl || "https://p.nxrent.com";
+      const fixedSignInUrl = recommended?.tenantSignInUrl || "https://p.nxrent.com/tenant/login";
       const res = await fetch("/api/properties/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          portalUrl: fixedPortalUrl,
+          tenantSignInUrl: fixedSignInUrl,
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Unable to save");
@@ -200,63 +183,6 @@ export function PropertiesSettingsClient() {
     } finally {
       setSaving(false);
     }
-  }
-
-  async function createKey() {
-    setError("");
-    setMessage("");
-    setSecretOnce("");
-    setCopied(false);
-    const name = keyName.trim() || "AMLMH portal";
-    const res = await fetch("/api/properties/settings/api-keys", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "create", name }),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(json.error || "Unable to create API key");
-      return;
-    }
-    setSecretOnce(json.secret || "");
-    setMessage(json.warning || "Copy this secret now — it will not be shown again.");
-    setTab("api");
-    await load();
-  }
-
-  async function rotateKey(keyId: string) {
-    if (!window.confirm("Rotate this key? The previous secret stops working immediately.")) return;
-    setError("");
-    setCopied(false);
-    const res = await fetch("/api/properties/settings/api-keys", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "rotate", keyId }),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(json.error || "Unable to rotate key");
-      return;
-    }
-    setSecretOnce(json.secret || "");
-    setMessage(json.warning || "New secret shown once.");
-    await load();
-  }
-
-  async function revokeKey(keyId: string) {
-    if (!window.confirm("Revoke this API key?")) return;
-    const res = await fetch("/api/properties/settings/api-keys", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "revoke", keyId }),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(json.error || "Unable to revoke key");
-      return;
-    }
-    setMessage("API key revoked.");
-    await load();
   }
 
   async function testEmail() {
@@ -283,17 +209,6 @@ export function PropertiesSettingsClient() {
     await load();
   }
 
-  async function copySecret() {
-    if (!secretOnce) return;
-    try {
-      await navigator.clipboard.writeText(secretOnce);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setError("Could not copy — select the secret and copy manually.");
-    }
-  }
-
   const verificationClass =
     settings?.noticeFromVerification === "VERIFIED"
       ? WORKSPACE_BADGE_SUCCESS_CLASS
@@ -301,15 +216,14 @@ export function PropertiesSettingsClient() {
         ? WORKSPACE_BADGE_WARNING_CLASS
         : WORKSPACE_BADGE_NEUTRAL_CLASS;
 
-  const activeKeys = apiKeys.filter((k) => !k.revokedAt);
-  const revokedKeys = apiKeys.filter((k) => k.revokedAt);
+  const portalUrl = recommended?.portalUrl || settings?.portalUrl || "https://p.nxrent.com";
+  const tenantSignInUrl =
+    recommended?.tenantSignInUrl || settings?.tenantSignInUrl || "https://p.nxrent.com/tenant/login";
 
   const subtitle =
-    activeTab === "api"
-      ? "Create a portal API key for the AMLMH server. Secrets are shown once."
-      : activeTab === "admin"
-        ? "Turn product features on or off for this Properties host."
-        : "Tenant portal URLs, notice sender, and connection status.";
+    activeTab === "admin"
+      ? "Turn product features on or off for this Properties host."
+      : "Display name, notice sender, and fixed tenant portal URLs.";
 
   return (
     <AppShell
@@ -355,43 +269,30 @@ export function PropertiesSettingsClient() {
             <section className={`${WORKSPACE_PANEL_CLASS} ${WORKSPACE_PANEL_PAD_CLASS}`}>
               <h2 className="text-sm font-semibold text-slate-900">Tenant portal</h2>
               <p className="mt-1 text-sm text-slate-500">
-                Residents sign in on <code className="text-xs">p.nxrent.com</code>. Save URLs before
-                connecting AMLMH.
+                Residents always sign in on the fixed Properties host below.
               </p>
-              {recommended ? (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-blue-200 bg-blue-50/80 px-3 py-2.5 text-sm text-blue-900">
-                  <div>
-                    <p className="font-semibold">{recommended.label}</p>
-                    <p className="text-xs text-blue-800/80">{recommended.tenantSignInUrl}</p>
-                  </div>
-                  <button
-                    type="button"
-                    className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
-                    onClick={() => {
-                      setForm((prev) => ({
-                        ...prev,
-                        portalUrl: recommended.portalUrl,
-                        tenantSignInUrl: recommended.tenantSignInUrl,
-                      }));
-                      setMessage("Filled portal URLs — click Save.");
-                    }}
-                  >
-                    Use p.nxrent.com
-                  </button>
-                </div>
-              ) : null}
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+
+              <div className="mt-3 rounded-[10px] border border-slate-200 bg-slate-50/80 px-3 py-3 text-sm">
+                <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                  Fixed portal
+                </p>
+                <p className="mt-1 font-semibold text-slate-900">
+                  {recommended?.label || "NXRENT Properties portal"}
+                </p>
+                <p className="mt-0.5 break-all text-xs text-slate-600">{tenantSignInUrl}</p>
+                <p className="mt-0.5 break-all text-xs text-slate-500">{portalUrl}</p>
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {(
                   [
                     ["portalDisplayName", "Display name", "A&M Landmark Holdings"],
-                    ["portalUrl", "Portal URL", "https://p.nxrent.com"],
-                    ["tenantSignInUrl", "Tenant sign-in URL", "https://p.nxrent.com/tenant/login"],
                     ["noticeSenderName", "Notice sender name", ""],
                     ["noticeFromAddress", "Verified From address", "notices@yourdomain.com"],
                     ["replyToAddress", "Reply-to address", ""],
                   ] as const
                 ).map(([key, label, placeholder]) => (
-                  <label key={key} className="block sm:col-span-1">
+                  <label key={key} className="block">
                     <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
                       {label}
                     </span>
@@ -404,6 +305,7 @@ export function PropertiesSettingsClient() {
                   </label>
                 ))}
               </div>
+
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -443,150 +345,6 @@ export function PropertiesSettingsClient() {
                 </span>
               </div>
             </section>
-          ) : null}
-
-          {activeTab === "api" ? (
-            <div className="space-y-4">
-              {secretOnce ? (
-                <div className="rounded-[12px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-                  <p className="font-semibold">New API secret — copy now</p>
-                  <p className="mt-1 text-xs text-amber-800/90">
-                    Store only on the AMLMH server. It will not be shown again.
-                  </p>
-                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <code className="min-w-0 flex-1 break-all rounded-[10px] border border-amber-200/80 bg-white px-3 py-2 text-[12px] text-slate-900">
-                      {secretOnce}
-                    </code>
-                    <button
-                      type="button"
-                      className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
-                      onClick={() => void copySecret()}
-                    >
-                      {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
-                      {copied ? "Copied" : "Copy secret"}
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-
-              <section className={`${WORKSPACE_PANEL_CLASS} ${WORKSPACE_PANEL_PAD_CLASS}`}>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                      Integration
-                    </p>
-                    <h2 className="mt-1 text-sm font-semibold text-slate-900">AMLMH API keys</h2>
-                    <p className="mt-1 max-w-xl text-sm text-slate-500">
-                      Create a Bearer key for the AMLMH server (
-                      <code className="text-[11px]">Authorization: Bearer nxprop_…</code>). A portal
-                      key alone never returns private tenant data.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex flex-col gap-2 rounded-[12px] border border-slate-200/90 bg-slate-50/60 p-3 sm:flex-row sm:items-end">
-                  <label className="block min-w-0 flex-1">
-                    <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                      Key name
-                    </span>
-                    <input
-                      className={WORKSPACE_INPUT_CLASS}
-                      value={keyName}
-                      onChange={(e) => setKeyName(e.target.value)}
-                      placeholder="AMLMH portal"
-                      aria-label="API key name"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className={WORKSPACE_HUB_BTN_PRIMARY_COMPACT_CLASS}
-                    onClick={() => void createKey()}
-                  >
-                    <KeyRound className="h-3.5 w-3.5" aria-hidden />
-                    Create AMLMH key
-                  </button>
-                  <button
-                    type="button"
-                    className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
-                    onClick={() => void connectionCheck()}
-                  >
-                    <Plug className="h-3.5 w-3.5" aria-hidden />
-                    Connection check
-                  </button>
-                </div>
-
-                {activeKeys.length === 0 ? (
-                  <div className={`${WORKSPACE_EMPTY_STATE_CLASS} mt-4 border-0 bg-transparent py-10`}>
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                      <KeyRound className="h-5 w-5" strokeWidth={1.5} aria-hidden />
-                    </div>
-                    <p className="text-sm font-semibold text-slate-800">No API keys yet</p>
-                    <p className="max-w-sm text-[13px] leading-relaxed text-slate-500">
-                      Create a key named for AMLMH, copy the secret into the AMLMH server env, then run
-                      connection check.
-                    </p>
-                  </div>
-                ) : (
-                  <ul className="mt-4 space-y-2">
-                    {activeKeys.map((key) => (
-                      <li
-                        key={key.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-slate-200 px-3 py-3 text-sm"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-medium text-slate-900">
-                            {key.name} · <code className="text-xs">{key.keyPrefix}…</code>
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            Created {new Date(key.createdAt).toLocaleString()}
-                            {key.lastUsedAt
-                              ? ` · Last used ${new Date(key.lastUsedAt).toLocaleString()}`
-                              : " · Not used yet"}
-                          </div>
-                        </div>
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            className={WORKSPACE_HUB_BTN_SECONDARY_COMPACT_CLASS}
-                            onClick={() => void rotateKey(key.id)}
-                          >
-                            Rotate
-                          </button>
-                          <button
-                            type="button"
-                            className={WORKSPACE_HUB_BTN_DANGER_COMPACT_CLASS}
-                            onClick={() => void revokeKey(key.id)}
-                          >
-                            Revoke
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                {revokedKeys.length > 0 ? (
-                  <div className="mt-6">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                      Revoked
-                    </p>
-                    <ul className="mt-2 space-y-1.5">
-                      {revokedKeys.map((key) => (
-                        <li
-                          key={key.id}
-                          className="flex items-center justify-between gap-2 rounded-[10px] border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500"
-                        >
-                          <span>
-                            {key.name} · <code>{key.keyPrefix}…</code>
-                          </span>
-                          <span className={WORKSPACE_BADGE_NEUTRAL_CLASS}>Revoked</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </section>
-            </div>
           ) : null}
 
           {activeTab === "admin" ? (
